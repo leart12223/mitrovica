@@ -25,8 +25,8 @@ Open `index.html` in a desktop or mobile browser. It's a single self-contained f
   - **18**: FMJ Kalash upgrade. Armour-piercing rounds that go through up to 4 enemies, black-and-gold furniture, red tracers and a laser sight. If you're holding the Kalashnikov when you earn it, it upgrades in your hands.
   - **30**: Israeli/Somaliland carpet bomb. Mark a 800 px strip and three jets fly over it, dropping 18 bombs with screen shake.
 - **Waves**:
-  - **I. The Night Shift**: walkers and runners from two roads.
-  - **II. Across the Bridge**: adds spitters and armoured brutes, from four directions including the Ibar bridge.
+  - **I. The Night Shift**: walkers and runners from the southern roads and the west quay.
+  - **II. The Riverbanks**: adds spitters and armoured brutes, from both banks of the Ibër.
   - **III. The Horde**: adds exploding bloaters, spawns from six points, and sends horde surges every ~17 s.
 - **The Bodybuilder** (boss) wears a Fendi leather jacket, skinny jeans, tattoos and gold-soled trainers. He has three phases:
   - **Bulking**: shoulder charges (he gets stunned if he hits a wall), a leap with a ground-pound shockwave, and dumbbell throws.
