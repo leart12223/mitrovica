@@ -435,6 +435,7 @@ function decalCrack(x, y, r) {
 // =====================================================================
 let AC = null, master, sfxGain, musicGain, noiseBuf, muted = false;
 function initAudio() {
+  MUS.unlocked = true;
   if (AC) { if (AC.state === 'suspended') AC.resume(); return; }
   try {
     AC = new (window.AudioContext || window.webkitAudioContext)();
@@ -493,71 +494,23 @@ function sfx(n, v = 1) {
     case 'click': tone(400, .05, { type: 'square', vol: .06 }); break;
   }
 }
-// Albanian folk band, synthesized: çifteli (plucked, Karplus–Strong), tupan (big drum, "dum" and stick "tak"),
-// zurna (shawm) on the lead, def (frame drum) jingles. Valle rhythms in 7/8 and 9/8, Hijaz-flavoured mode on D.
-const MUS = { on: false, mode: 'title', step: 0, next: 0 };
-const KS = new Map();
-function ksBuf(f) {
-  const key = Math.round(f * 10); if (KS.has(key)) return KS.get(key);
-  const sr = AC.sampleRate, len = Math.floor(sr * 1.3), b = AC.createBuffer(1, len, sr), d = b.getChannelData(0), N = Math.max(2, Math.round(sr / f));
-  const ring = new Float32Array(N); for (let i = 0; i < N; i++) ring[i] = Math.random() * 2 - 1;
-  let idx = 0; for (let i = 0; i < len; i++) { const nx = (idx + 1) % N, v = ring[idx]; d[i] = v; ring[idx] = (v + ring[nx]) * .5 * .997; idx = nx; }
-  KS.set(key, b); return b;
-}
-function pluck(f, at, vol = .22, dur = 1.1) {
-  const t = AC.currentTime + at, s = AC.createBufferSource(); s.buffer = ksBuf(f);
-  const pk = AC.createBiquadFilter(); pk.type = 'peaking'; pk.frequency.value = 2400; pk.gain.value = 6; pk.Q.value = 1.2;
-  const gn = AC.createGain(); gn.gain.setValueAtTime(vol, t); gn.gain.exponentialRampToValueAtTime(.0001, t + dur);
-  s.connect(pk); pk.connect(gn); gn.connect(musicGain); s.start(t); s.stop(t + dur + .05);
-}
-function zurna(f, at, dur, vol = .07) {
-  const t = AC.currentTime + at;
-  const o = AC.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f * .96, t); o.frequency.exponentialRampToValueAtTime(f, t + .035);
-  const o2 = AC.createOscillator(); o2.type = 'square'; o2.frequency.setValueAtTime(f * .96, t); o2.frequency.exponentialRampToValueAtTime(f, t + .035); o2.detune.value = 7;
-  const l = AC.createOscillator(); l.frequency.value = 6.2; const lg = AC.createGain(); lg.gain.value = f * .012; l.connect(lg); lg.connect(o.frequency); lg.connect(o2.frequency);
-  const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1350; bp.Q.value = 1.1;
-  const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 4200;
-  const m = AC.createGain(); m.gain.value = .5;
-  const gn = AC.createGain(); gn.gain.setValueAtTime(.0001, t); gn.gain.exponentialRampToValueAtTime(vol, t + .025); gn.gain.setValueAtTime(vol, t + Math.max(.03, dur - .04)); gn.gain.exponentialRampToValueAtTime(.0001, t + dur);
-  o.connect(bp); o2.connect(m); m.connect(bp); bp.connect(lp); lp.connect(gn); gn.connect(musicGain);
-  for (const n of [o, o2, l]) { n.start(t); n.stop(t + dur + .05); }
-}
-function dum(at, v = 1) { tone(72, .42, { f2: 40, vol: .62 * v, at, dest: musicGain }); noise(.16, { f: 380, vol: .3 * v, at, dest: musicGain }); }
-function tak(at, v = 1) { noise(.05, { type: 'highpass', f: 2600, vol: .22 * v, at, dest: musicGain }); tone(820, .03, { type: 'square', vol: .03 * v, at, dest: musicGain }); }
-function jingle(at, v = 1) { noise(.13, { type: 'highpass', f: 6500, vol: .07 * v, at, dest: musicGain }); }
-const HIJ = [0, 1, 4, 5, 7, 8, 10, 12, 13, 16, 17, 19];   // D Hijaz / phrygian dominant
-const MAJ = [0, 2, 4, 5, 7, 9, 10, 12, 14, 16, 17];       // D mixolydian, for the victory dance
-const D4 = 293.66;
-const hz = (sc, deg, oct = 0) => D4 * Math.pow(2, sc[deg] / 12 + oct);
-const SONGS = {
-  // slow çifteli taksim with tremolo, drone on D
-  title: { step: .2, len: 32, mel: [0, -1, 1, 2, 3, -1, 2, 1, 2, -1, -1, 1, 0, -1, -1, -1, 4, -1, 3, 2, 3, -1, 4, 5, 4, 3, 2, 1, 2, -1, -1, -1], sc: HIJ, drums: null, trem: true },
-  // valle in 7/8 (2+2+3): DUM . tak . DUM tak tak
-  wave: { step: .15, len: 28, bar: 7, mel: [4, 3, 2, 1, 2, -1, 0, 1, 2, 3, 4, 5, 4, -1, 4, 5, 6, 7, 6, 5, 4, 3, 2, 1, 2, 1, 0, -1], sc: HIJ, drums: [2, 0, 1, 0, 2, 1, 1] },
-  w3: { step: .13, len: 28, bar: 7, mel: [7, 6, 5, 4, 5, -1, 4, 3, 4, 5, 6, 7, 6, -1, 4, 5, 6, 7, 8, 7, 6, 5, 4, 3, 2, 1, 0, -1], sc: HIJ, drums: [2, 0, 1, 0, 2, 1, 1], zurna: true },
-  // 9/8 (2+2+2+3): fast, boss
-  boss: { step: .112, len: 36, bar: 9, mel: [7, 6, 5, 4, 5, 4, 3, 2, 1, 2, 3, 4, 5, 4, 3, 2, 1, 0, 4, 4, 5, 6, 7, 6, 5, 4, 4, 3, 2, 1, 2, 1, 0, 1, 0, -1], sc: HIJ, drums: [2, 0, 1, 0, 1, 0, 2, 1, 1], zurna: true },
-  // celebration in 2/4 with def
-  fest: { step: .14, len: 16, bar: 4, mel: [0, 2, 4, 2, 4, 5, 4, 2, 4, 5, 7, 5, 4, 2, 0, -1], sc: MAJ, drums: [2, 1, 2, 1], zurna: true, def: true }
-};
-function music(mode) { MUS.mode = mode; MUS.on = !!mode; MUS.step = 0; if (AC) MUS.next = AC.currentTime + .08; }
-function musicUpdate() {
-  if (!AC || !MUS.on || muted) return;
-  const S = SONGS[MUS.mode] || SONGS.title;
-  if (MUS.next < AC.currentTime) MUS.next = AC.currentTime + .02;
-  while (MUS.next < AC.currentTime + .15) { playStep(S, MUS.step, MUS.next - AC.currentTime); MUS.next += S.step; MUS.step++; }
-}
-function playStep(S, s, at) {
-  const i = s % S.len, deg = S.mel[i];
-  if (S.drums) { const d = S.drums[s % S.bar]; if (d === 2) dum(at); else if (d === 1) tak(at); if (S.def && s % 2) jingle(at); }
-  if (deg >= 0) {
-    const f = hz(S.sc, deg);
-    pluck(f, at, .2);
-    if (S.trem && (S.mel[(i + 1) % S.len] === -1)) for (let k = 1; k < 4; k++) pluck(f, at + k * S.step / 4, .09, .4);
-    if (S.zurna) zurna(f * 2, at, S.step * .95);
+// Music: real Albanian folk recordings, public domain (Brooklyn Arts Council, 1994 — see CREDITS.md).
+// Each file is a seamless loop; modes crossfade between them.
+const TRACKS = { menu: 'music/menu.mp3', story: 'music/story.mp3', wave1: 'music/wave1.mp3', wave2: 'music/wave2.mp3', horde: 'music/horde.mp3', boss: 'music/boss.mp3', finalboss: 'music/finalboss.mp3', wedding: 'music/wedding.mp3', endless: 'music/endless.mp3', victory: 'music/victory.mp3' };
+const MODE_TRACK = { title: 'menu', story: 'story', wave: 'wave1', wave2: 'wave2', w3: 'horde', boss: 'boss', finalboss: 'finalboss', wedding: 'wedding', endless: 'endless', fest: 'victory' };
+const MUS = { want: null, el: {}, vol: {}, unlocked: false, level: .6 };
+function music(mode) { MUS.want = mode ? (MODE_TRACK[mode] || mode) : null; }
+function musicUpdate(dt = .016) {
+  if (!MUS.unlocked) return;
+  for (const name of new Set([...Object.keys(MUS.el), MUS.want].filter(Boolean))) {
+    let el = MUS.el[name];
+    if (!el) { if (name !== MUS.want) continue; el = MUS.el[name] = new Audio(TRACKS[name]); el.loop = true; el.preload = 'auto'; el.volume = 0; MUS.vol[name] = 0; }
+    const target = name === MUS.want && !muted ? MUS.level : 0;
+    const v = MUS.vol[name] = clamp(MUS.vol[name] + Math.sign(target - MUS.vol[name]) * dt * .7, 0, MUS.level);
+    try { el.volume = v; } catch (e) { }
+    if (target > 0 && el.paused) el.play().catch(() => { });
+    if (v <= 0 && target === 0 && !el.paused) el.pause();
   }
-  // drone: low D and A on the second çifteli string
-  if (S.bar ? s % S.bar === 0 : s % 8 === 0) { pluck(D4 / 2, at, .12, 1.6); if (S.trem) pluck(D4 * .75, at + .02, .07, 1.6); }
 }
 
 // =====================================================================
@@ -662,7 +615,7 @@ freshState();
 
 const WAVES = [
   { name: 'WAVE I', sub: 'THE NIGHT SHIFT', counts: { walker: 22, runner: 7 }, maxAlive: 12, rate: .95, pts: ['WS', 'ES', 'S', 'WQ'], surge: 0, mus: 'wave' },
-  { name: 'WAVE II', sub: 'THE RIVERBANKS', counts: { walker: 28, runner: 14, spitter: 8, brute: 4 }, maxAlive: 20, rate: .62, pts: ['WQ', 'WS', 'ES', 'WN', 'EN', 'SW', 'SE'], surge: 0, mus: 'wave' },
+  { name: 'WAVE II', sub: 'THE RIVERBANKS', counts: { walker: 28, runner: 14, spitter: 8, brute: 4 }, maxAlive: 20, rate: .62, pts: ['WQ', 'WS', 'ES', 'WN', 'EN', 'SW', 'SE'], surge: 0, mus: 'wave2' },
   { name: 'WAVE III', sub: 'THE HORDE', counts: { walker: 34, runner: 22, spitter: 12, brute: 9, bloater: 10 }, maxAlive: 30, rate: .42, pts: Object.keys(SPAWNS), surge: 17, mus: 'w3' }
 ];
 const ETYPES = {
@@ -1173,7 +1126,7 @@ function startBossIntro() {
     ['BOSS', "Because I am ALWAYS on, habibi. Now get SPOTTED."]
   ] };
   G.subs = []; G.sub = null;
-  music(null); sfx('roar'); addShake(.6);
+  music('story'); sfx('roar'); addShake(.6);
   for (let i = 0; i < 10; i++) dustRing(bx, by, 12, 40);
 }
 function updateBossIntro(dt) {
@@ -1593,7 +1546,7 @@ function updateSubs(dt) {
   if (!G.sub && G.subs.length) { const s = G.subs.shift(); G.sub = { who: s.who, text: s.text, tr: s.tr, t: 0, dur: s.dur }; if (s.who === 'EAGLE-1' || s.who === 'EAGLE-2') sfx('radio'); speak(s.text, s.who); }
 }
 function update(rdt) {
-  musicUpdate(); updateSubs(rdt);
+  musicUpdate(rdt); updateSubs(rdt);
   if (G.banner) { G.banner.t += rdt; if (G.banner.t > G.banner.dur) G.banner = null; }
   G.stateT += rdt;
   G.shake = Math.max(0, G.shake - rdt * 1.8); G.flash = Math.max(0, G.flash - rdt * 1.2); G.redFlash = Math.max(0, G.redFlash - rdt * 1.5);
