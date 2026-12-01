@@ -1,11 +1,24 @@
 # Mitrovice Massacre
 
-A top-down zombie brawler set in suburban Mitrovice. One level, three waves, one bodybuilder.
+A top-down zombie brawler set in Mitrovica. One level, three waves, one bodybuilder.
 
 Open `index.html` in a desktop or mobile browser. It's a single self-contained file: no build step and no dependencies (Google Fonts load if you're online, with fallbacks if not). All audio is synthesized at runtime.
 
 ## The game
-- **Flamur Beqiri Xhojhj ibn Dian** fights through an explorable Balkan neighbourhood: terracotta-roofed houses, unfinished red-brick builds with rebar on the roof, apartment blocks, the Ibar bridge, a park, a town square with a fountain, the Burektore and the "Olympia" gym.
+- **The map is Mitrovica, north to south, scaled down.** It's laid out from memory of the city, so the arrangement is real but the distances and details aren't survey-accurate:
+  - The Miners' Monument on the hill, with the Trepça chimney.
+  - North Mitrovica's apartment blocks.
+  - The Ibër with three bridges, including Ura e Ibrit.
+  - Sheshi with Isa Boletini's statue, rows of Albanian flags, the fountain and the Burektore.
+  - The mosque and its minaret.
+  - The paved boulevard.
+  - Aquapark Mitrovica with its slides.
+  - Stadiumi Olimpik Adem Jashari.
+  - The Sitnica joining the Ibër in the east.
+  
+  The HUD names the district you're standing in.
+- **Flamur Beqiri Xhojhj ibn Dian speaks Gheg Albanian**, with English subtitles. The voice uses the browser's text-to-speech: an Albanian voice if the device has one, otherwise an Italian voice, which reads Albanian spelling most closely. Press V to toggle voices.
+- **Albanian folk music, synthesized live**: çifteli (Karplus–Strong pluck with drone and tremolo), tupan, zurna and def. The waves are valle in 7/8, the boss fight is in 9/8, and the victory is a 2/4 celebration.
 - **Sickle**: a 3-hit light combo (the third hit is a spin finisher), a chargeable heavy slam that breaks armour, a dash-slash out of a dodge roll, and parrying of projectiles.
 - **Killstreaks** (kills without getting hit; each hit costs 3):
   - **8**: Tirana Kalashnikov, an automatic rifle.
@@ -31,7 +44,7 @@ Open `index.html` in a desktop or mobile browser. It's a single self-contained f
 | Dodge roll | Space / Shift | ROLL |
 | Killstreaks | 1 / 2 / 3 | 1 / 2 / 3 buttons |
 | Swap sickle ↔ rifle | Q | SWAP |
-| Pause / mute | P or Esc / M | II |
+| Pause / mute / voices | P or Esc / M / V | II |
 
 ## Dev flags
 Add these to the URL for testing:
