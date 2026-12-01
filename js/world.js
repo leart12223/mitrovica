@@ -100,7 +100,7 @@ function loadMap(id) {
   for (const t of trees) stampFine(t.x, t.y, 9, 4);
   START = freeNear(M.anchors.start ? M.anchors.start[0] : WW / 2, M.anchors.start ? M.anchors.start[1] : WH / 2, 20);
   buildFlowBlocked();
-  tiles.clear(); decals.length = 0;
+  tiles.clear(); decals.length = 0; resetSprites();
   buildMinimap();
 }
 function onRoadF(x, y, m = 0) {
@@ -453,3 +453,48 @@ function buildMinimap() {
   for (const r of roadsF) if (r.c <= 6) { c.strokeStyle = r.br ? '#d01c1f' : '#6a6a70'; c.lineWidth = Math.max(r.w, 16); linePath(c, r.p); c.stroke(); }
   c.fillStyle = '#8a5a4a'; for (const b of buildings) { polyPath(c, b.pts); c.fill(); }
 }
+
+// ---------- sprite caches (buildings, trees, light) ----------
+const SPR = new Map(); let sprScale = 1;
+function sprKey(b) { return b; }
+function drawBldCached(b) {
+  const sc = sprScale;
+  let s = SPR.get(b);
+  if (!s || s.sc !== sc) {
+    const padX = b.style === 'mosque' ? 40 : 16, top = b.style === 'mosque' ? 140 + b.H * 1.4 + 70 : b.style === 'church' ? b.H + 110 : b.H + 24;
+    const w = Math.ceil(b.bb[2] - b.bb[0] + padX * 2), h = Math.ceil(b.bb[3] - b.bb[1] + top + 8);
+    const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w * sc)); c.height = Math.max(1, Math.ceil(h * sc));
+    const prev = ctx; const x = c.getContext('2d'); x.scale(sc, sc); x.translate(-b.bb[0] + padX, -b.bb[1] + top);
+    const f = b.flag, bn = b.banner; b.flag = false; b.banner = false;
+    ctx = x; try { drawBld(b); } finally { ctx = prev; b.flag = f; b.banner = bn; }
+    s = { c, sc, ox: b.bb[0] - padX, oy: b.bb[1] - top, w, h };
+    SPR.set(b, s); if (SPR.size > 700) SPR.delete(SPR.keys().next().value);
+  }
+  ctx.drawImage(s.c, s.ox, s.oy, s.w, s.h);
+  if (b.flag || b.banner) drawBldFlags(b);
+}
+function drawBldFlags(b) {
+  const p = b.pts, H = b.H, cx = (b.bb[0] + b.bb[2]) / 2, cy = (b.bb[1] + b.bb[3]) / 2 - H;
+  if (b.flag) { const fx = cx + 4, fy = cy - 2; ctx.fillStyle = '#ccc'; ctx.fillRect(fx, fy - 30, 1.5, 32); drawFlagAL(fx + 1.5, fy - 30, 20, 14, G.time + b.seed * 6); }
+  if (b.banner) drawFlagAL(p[0] + 6, p[1] - H + 10, 18, 13, G.time + b.seed * 4, .3);
+}
+const TREE_SPR = new Map();
+function drawTreeCached(t) {
+  const sc = sprScale, k = (t.hue < .5 ? 0 : 1) + '_' + Math.round(t.s * 10) + '_' + sc;
+  let s = TREE_SPR.get(k);
+  if (!s) {
+    const c = document.createElement('canvas'), w = 70 * t.s, h = 80 * t.s; c.width = Math.ceil(w * sc); c.height = Math.ceil(h * sc);
+    const prev = ctx, x = c.getContext('2d'); x.scale(sc, sc); ctx = x;
+    try { drawTree({ x: w / 2, y: h - 2, s: Math.round(t.s * 10) / 10, hue: t.hue < .5 ? .2 : .8 }); } finally { ctx = prev; }
+    s = { c, w, h }; TREE_SPR.set(k, s);
+  }
+  ctx.drawImage(s.c, t.x - s.w / 2, t.y - s.h + 2, s.w, s.h);
+}
+let LIGHT_BLOB = null;
+function lightBlob() {
+  if (LIGHT_BLOB) return LIGHT_BLOB;
+  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+  const gr = x.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(.6, 'rgba(0,0,0,.5)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  x.fillStyle = gr; x.fillRect(0, 0, 128, 128); LIGHT_BLOB = c; return c;
+}
+function resetSprites() { SPR.clear(); TREE_SPR.clear(); }

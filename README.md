@@ -1,38 +1,38 @@
 # Mitrovice Massacre
 
-A top-down zombie brawler set in Mitrovica. One level, three waves, one bodybuilder.
+A top-down zombie brawler across real places in Kosovo: Mitrovica, Obiliq, Bregu i Diellit and Prishtina.
 
-Open `index.html` in a desktop or mobile browser. It's a single self-contained file: no build step and no dependencies (Google Fonts load if you're online, with fallbacks if not). All audio is synthesized at runtime.
+Open `index.html` in a desktop or mobile browser. There's no build step: the maps, scripts and music sit next to it in `maps/`, `js/` and `music/`.
 
-## The game
-- **The map is Mitrovica, north to south, scaled down.** It's laid out from memory of the city, so the arrangement is real but the distances and details aren't survey-accurate:
-  - The Miners' Monument on the hill, with the Trepça chimney.
-  - North Mitrovica's apartment blocks.
-  - The Ibër with three bridges, including Ura e Ibrit.
-  - Sheshi with Isa Boletini's statue, rows of Albanian flags, the fountain and the Burektore.
-  - The mosque and its minaret.
-  - The paved boulevard.
-  - Aquapark Mitrovica with its slides.
-  - Stadiumi Olimpik Adem Jashari.
-  - The Sitnica joining the Ibër in the east.
-  
-  The HUD names the district you're standing in.
-- **Flamur Beqiri Xhojhj ibn Dian speaks Gheg Albanian**, with English subtitles. The voice uses the browser's text-to-speech: an Albanian voice if the device has one, otherwise an Italian voice, which reads Albanian spelling most closely. Press V to toggle voices.
-- **Albanian folk music, synthesized live**: çifteli (Karplus–Strong pluck with drone and tremolo), tupan, zurna and def. The waves are valle in 7/8, the boss fight is in 9/8, and the victory is a 2/4 celebration.
-- **Sickle**: a 3-hit light combo (the third hit is a spin finisher), a chargeable heavy slam that breaks armour, a dash-slash out of a dodge roll, and parrying of projectiles.
-- **Killstreaks** (kills without getting hit; each hit costs 3):
-  - **8**: Tirana Kalashnikov, an automatic rifle.
-  - **18**: FMJ Kalash upgrade. Armour-piercing rounds that go through up to 4 enemies, black-and-gold furniture, red tracers and a laser sight. If you're holding the Kalashnikov when you earn it, it upgrades in your hands.
-  - **30**: Israeli/Somaliland carpet bomb. Mark a 800 px strip and three jets fly over it, dropping 18 bombs with screen shake.
-- **Waves**:
-  - **I. The Night Shift**: walkers and runners from the southern roads and the west quay.
-  - **II. The Riverbanks**: adds spitters and armoured brutes, from both banks of the Ibër.
-  - **III. The Horde**: adds exploding bloaters, spawns from six points, and sends horde surges every ~17 s.
-- **The Bodybuilder** (boss) wears a Fendi leather jacket, skinny jeans, tattoos and gold-soled trainers. He has three phases:
-  - **Bulking**: shoulder charges (he gets stunned if he hits a wall), a leap with a ground-pound shockwave, and dumbbell throws.
-  - **Cutting**: adds a protein-shake barrage that leaves slowing puddles, a flex pose where he takes 85% less damage, and summons "gym bros".
-  - **Roid Rage**: triple charges, double ground-pounds, and he throws a Zastava at you.
-- **Finale**: an interactive QTE with IDF jets. You paint the target with a laser while he struggles, enter the release codes, time three bomb releases, then mash to get clear. Any failure lets him get back up with 22% HP, and you have to knock him down again. A successful run gets a slow-motion mega explosion, a ragdoll launch, a jacket fluttering down from the sky, a rank (S/A/B/C) and the victory screen.
+## Modes
+- **Historia (story):** four chapters. Each has three or four waves and a boss.
+  - **I. Nata e Parë (Mitrovica):** boss is the Bodybuilder. The finisher is the IDF jet QTE.
+  - **II. Oxhaqet (Obiliq):** boss is Babarokka, the bogeyman of the Kosova A chimneys. He grabs you into his sack (mash to escape), throws burning coal, steps through shadows and fills the air with black smog.
+  - **III. Gushti (Bregu i Diellit):** boss is Tribi, a diaspora dad from London who grew up at Banesat e Bardha. He breaks into buildings and comes out of the one next to you, throws Lidl bags, steals your killstreaks, calls his cousins, then gets in his UK-plated BMW.
+  - **IV. Skënderbeu (Prishtina):** the Skanderbeg statue on the square comes alive. First he charges on horseback, then fights with sword combos and the Besa shockwave, then summons ghost Arbër soldiers.
+- **Dasma (Wedding Night):** protect the tupan and çifteli band at a Mitrovica wedding for five waves. Every ~30 seconds the uncles start a Valle e Madhe that tramples zombies. If the band dies, the music stops and the wedding is over.
+- **Pallati i Rinisë (Endless):** endless waves around Pallati i Rinisë dhe Sporteve in Prishtina, with a boss every fifth wave. Your best wave is saved.
+
+## Killstreaks (kills without getting hit)
+1. **8: Tirana Kalashnikov**
+2. **15: FMJ upgrade**
+3. **22: Diaspora Strike.** A convoy of German, Swiss, British, Austrian and Swedish-plated cars drives down the nearest real road and runs everything over.
+4. **30: Israeli/Somaliland carpet bomb**
+5. **40: Legjenda.** Adem Jashari stands with Flamur for 20 seconds and covers him with his rifle.
+
+## Enemies
+Walkers, runners, riot brutes, spitters, bloaters, zombie taxis, influencers (they buff everything they film), municipal road workers (their cones slow you down), waiters throwing hot macchiato, shepherds and their flock, Tribi's cousins, coal-dust walkers from Kosova A, and Skanderbeg's ghost soldiers.
+
+## Real maps
+`tools/osm2map.py` converts OpenStreetMap extracts into `maps/*.js`: every building, road, bridge, river, park and landuse area at 3 px per metre.
+- **Landmarks:** Ura e Ibrit, Isa Boletini, the Bajram Pasha / Isa Beg mosque, the Miners' Monument, Aqua Park Mitrovica, Stadiumi Olimpik Adem Jashari, the Kosova A chimneys and cooling towers, Banesat e Bardha, Pallati i Rinisë, NEWBORN, Heroinat and the Skanderbeg statue.
+- **Rivers:** they're real water, so the Ibër can only be crossed on its bridges.
+
+To regenerate a map, download an extract from the OSM API (`https://api.openstreetmap.org/api/0.6/map?bbox=…`) and run `python3 tools/osm2map.py <folder with the .osm files>`.
+
+## Voices and music
+- **Voices:** Flamur speaks Gheg Albanian, with English subtitles, using the browser's text-to-speech (V toggles voices).
+- **Music:** real Albanian folk music, recorded live in 1994 by the Brooklyn Arts Council and released into the public domain. See `CREDITS.md`.
 
 ## Controls
 | | Desktop | Touch |
@@ -42,14 +42,16 @@ Open `index.html` in a desktop or mobile browser. It's a single self-contained f
 | Slash / fire | left click (or J) | SLASH / FIRE |
 | Heavy (hold to charge) | right click (or K) | HEAVY |
 | Dodge roll | Space / Shift | ROLL |
-| Killstreaks | 1 / 2 / 3 | 1 / 2 / 3 buttons |
+| Killstreaks | 1–5 | 1–5 buttons |
 | Swap sickle ↔ rifle | Q | SWAP |
 | Pause / mute / voices | P or Esc / M / V | II |
 
 ## Dev flags
-Add these to the URL for testing:
-- `?start=w2`, `?start=w3`, `?start=boss`, `?start=qte`: jump to a stage.
+- `?mode=story&ch=0..3`, `?mode=wedding`, `?mode=endless`: jump straight in.
+- `?start=w2` / `boss` / `qte`: start at a stage in story mode.
+- `?all`: unlock every chapter.
 - `?god`: no damage.
 - `?streaks`: start with every killstreak.
+- `?map=obiliq`: change the title-screen map.
 
-All characters are fictional.
+All characters are fictional, apart from the historical and national figures: Isa Boletini (statue), Skanderbeg and Adem Jashari, who appears as an ally, with respect. Map data © OpenStreetMap contributors (ODbL).
