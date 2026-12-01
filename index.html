@@ -814,7 +814,7 @@ function updateEnemies(dt) {
       }
     }
     if (e.fuse >= 0) { e.fuse -= dt; if (e.fuse <= 0) { killEnemy(e, 'fuse'); continue; } }
-    const slow = e.atk > 0 ? .2 : 1;
+    const slow = e.atk > 0 ? .2 : d > 520 ? 1.8 : 1;
     e.vx = lerp(e.vx, mx * e.spd * slow, Math.min(1, dt * 8)); e.vy = lerp(e.vy, my * e.spd * slow, Math.min(1, dt * 8));
     e.x += (e.vx + e.kx) * dt; e.y += (e.vy + e.ky) * dt;
     const kd = Math.max(0, 1 - 7 * dt); e.kx *= kd; e.ky *= kd;
@@ -843,7 +843,7 @@ function startWave(i) {
   const q = [];
   for (const k in w.counts) for (let n = 0; n < w.counts[k]; n++) q.push({ k, o: (k === 'brute' || k === 'bloater' ? .35 : 0) + Math.random() });
   q.sort((a, b) => a.o - b.o);
-  G.ws = { queue: q.map(o => o.k), spawnT: 2.5, surgeT: w.surge, total: q.length };
+  G.ws = { queue: q.map(o => o.k), spawnT: 1.2, surgeT: w.surge, total: q.length };
   G.state = 'play'; G.stateT = 0;
   banner(w.name, w.sub, 3.4); music(w.mus);
   const lines = [["Hajt bre, afrohuni!", "Come on then, get closer!"], ["Valla paskan dalë edhe prej lumit!", "I swear, they've come out of the river too!"], ["Krejt Mitrovica plot me ta... e unë me papuqe.", "All of Mitrovica full of them... and me in slippers."]];
@@ -854,19 +854,33 @@ function pickSpawn(w) {
   if (opts.length) return pick(opts);
   return w.pts.map(k => SPAWNS[k]).sort((a, b) => Math.hypot(b.x - P.x, b.y - P.y) - Math.hypot(a.x - P.x, a.y - P.y))[0];
 }
-function spawnAt(sp, type) { const e = spawnEnemy(type, sp.x + rnd(-36, 36), sp.y + rnd(-36, 36)); resolve(e); return e; }
+// spawn just off-screen around Flamur, on ground that has a walking path to him
+function ringSpawn(w) {
+  const hw = W / 2 / cam.z + 60, hh = H / 2 / cam.z + 80;
+  for (let i = 0; i < 60; i++) {
+    const a = rnd(TAU), r = rnd(Math.max(hw, hh) * .9, Math.max(hw, hh) * .9 + 320);
+    const x = P.x + Math.cos(a) * r, y = P.y + Math.sin(a) * r;
+    if (x < 40 || y < 40 || x > WW - 40 || y > WH - 40) continue;
+    if (Math.abs(x - cam.x) < hw && Math.abs(y - cam.y) < hh) continue;
+    const c = ((y / CELL) | 0) * GW + ((x / CELL) | 0);
+    if (blocked[c] || flow[c] < 0 || flow[c] > 45) continue;
+    const z = zoneAt(x, y); return { x, y, name: z ? z.name : 'THE STREETS' };
+  }
+  return pickSpawn(w);
+}
+function spawnAt(sp, type) { const e = spawnEnemy(type, sp.x + rnd(-30, 30), sp.y + rnd(-30, 30)); resolve(e); return e; }
 function updateWaves(dt) {
   const ws = G.ws, w = WAVES[G.wave];
   ws.spawnT -= dt;
   if (ws.queue.length && ws.spawnT <= 0 && G.enemies.length < w.maxAlive) {
-    const sp = pickSpawn(w), n = Math.min(ws.queue.length, rint(1, G.wave + 2));
+    const sp = ringSpawn(w), n = Math.min(ws.queue.length, rint(1, G.wave + 2));
     for (let i = 0; i < n; i++) spawnAt(sp, ws.queue.shift());
     ws.spawnT = w.rate * rnd(.7, 1.3) * n;
   }
   if (w.surge) {
     ws.surgeT -= dt;
     if (ws.surgeT <= 0 && ws.queue.length > 6) {
-      ws.surgeT = w.surge; const sp = pickSpawn(w);
+      ws.surgeT = w.surge; const sp = ringSpawn(w);
       banner('HORDE INCOMING', 'FROM ' + sp.name, 2.2); sfx('roar');
       for (let i = 0; i < 9 && ws.queue.length; i++) { const k = ws.queue.findIndex(t => t === 'runner'); spawnAt(sp, k >= 0 ? ws.queue.splice(k, 1)[0] : ws.queue.shift()); }
     }
