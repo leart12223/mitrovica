@@ -140,7 +140,7 @@ def build(osmdir, mid, cfg):
             flags = 0
             if cfg.get('noflag_north_of') is None or cen(pts)[1] > P(cfg['noflag_north_of'], lo0)[1]: flags |= 1   # may fly an Albanian flag
             if name: flags |= 2
-            out['bld'].append([kind, round(lv, 1), flags, flat(pts)] + ([name] if name and kind in (4, 5, 6) or 'Pallati' in name or 'Banesat' in name else []))
+            out['bld'].append([kind, round(lv, 1), flags, flat(pts)] + ([name[:32]] if name else []))
             continue
         if t.get('natural') == 'water' or t.get('leisure') == 'swimming_pool' or t.get('water') or t.get('landuse') in ('reservoir', 'basin'):
             out['water'].append([1 if t.get('leisure') == 'swimming_pool' else 0, flat(pts)]); continue
@@ -179,6 +179,43 @@ def build(osmdir, mid, cfg):
         if t.get('man_made') == 'chimney': out['pois'].append(['chimney', round(x), round(y), float((t.get('height') or '100').split()[0]), t.get('name', '')])
         if t.get('historic') in ('memorial', 'monument') and t.get('name'): out['pois'].append(['memorial', round(x), round(y), 0, t['name']])
         if t.get('place') in ('suburb', 'neighbourhood', 'quarter', 'square', 'town', 'village') and t.get('name'): out['places'].append([t['name'], round(x), round(y), t['place']])
+    # named shops, restaurants, cafés, banks... (nodes and building outlines)
+    SHOPCAT = {'restaurant': 'food', 'fast_food': 'food', 'food_court': 'food', 'cafe': 'cafe', 'bar': 'cafe', 'pub': 'cafe', 'ice_cream': 'cafe', 'bank': 'bank', 'atm': 'bank',
+               'pharmacy': 'pharmacy', 'chemist': 'pharmacy', 'bakery': 'bakery', 'confectionery': 'bakery', 'pastry': 'bakery', 'clothes': 'clothes', 'boutique': 'clothes', 'shoes': 'shoes',
+               'fashion': 'clothes', 'jewelry': 'jewelry', 'mobile_phone': 'phone', 'electronics': 'phone', 'computer': 'phone', 'supermarket': 'market', 'convenience': 'market',
+               'marketplace': 'market', 'kiosk': 'market', 'greengrocer': 'market', 'butcher': 'market', 'hairdresser': 'hair', 'beauty': 'hair', 'fuel': 'fuel', 'mall': 'market', 'shopping_centre': 'market'}
+    shops, seen = [], set()
+    def addshop(t, x, y):
+        nm = t.get('name', '').strip()
+        cat = SHOPCAT.get(t.get('amenity')) or SHOPCAT.get(t.get('shop')) or ('shop' if 'shop' in t else None)
+        if not nm or not cat or not (0 <= x <= W and 0 <= y <= H): return
+        key = (nm.lower(), round(x / 60), round(y / 60))
+        if key in seen: return
+        seen.add(key); shops.append([cat, round(x), round(y), nm[:28]])
+    for i, (la, lo, t) in nodes.items(): addshop(t, *P(la, lo))
+    for nd, t in ways.values():
+        if len(nd) > 2 and t.get('name'): pts = pts_of(nd); c = cen(pts) if pts else None; c and addshop(t, *c)
+    out['shops'] = shops
+    # named sights worth discovering
+    sights = []
+    def addsight(t, x, y):
+        nm = t.get('name', '').strip()
+        if not nm or not (0 <= x <= W and 0 <= y <= H): return
+        kind = None
+        if t.get('historic'): kind = 'historic'
+        elif t.get('tourism') in ('museum', 'attraction', 'artwork', 'hotel', 'gallery'): kind = t['tourism']
+        elif t.get('amenity') in ('townhall', 'library', 'place_of_worship', 'university', 'theatre', 'arts_centre', 'community_centre', 'hospital', 'college'): kind = t['amenity']
+        elif t.get('railway') == 'station' or t.get('building') == 'train_station': kind = 'station'
+        elif t.get('leisure') in ('stadium', 'park', 'water_park', 'sports_centre'): kind = t['leisure']
+        elif t.get('place') == 'square': kind = 'square'
+        elif t.get('shop') == 'mall' or t.get('building') in ('commercial', 'retail', 'office', 'public', 'civic') and len(nm) > 4: kind = 'building'
+        if not kind: return
+        if any(abs(s[1] - x) < 90 and abs(s[2] - y) < 90 for s in sights): return
+        sights.append([kind, round(x), round(y), nm[:40]])
+    for i, (la, lo, t) in nodes.items(): addsight(t, *P(la, lo))
+    for nd, t in ways.values():
+        if len(nd) > 2 and t.get('name'): pts = pts_of(nd); c = cen(pts) if pts else None; c and addsight(t, *c)
+    out['sights'] = sights
     for nm, la, lo, kind in cfg['landmarks']:
         x, y = P(la, lo); out['pois'].append(['landmark:' + kind, round(x), round(y), 0, nm])
     for k, (la, lo) in cfg['anchors'].items():

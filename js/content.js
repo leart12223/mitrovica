@@ -718,10 +718,11 @@ const STORY = {
 function store(k, v) { try { if (v === undefined) return JSON.parse(localStorage.getItem('mm_' + k)); localStorage.setItem('mm_' + k, JSON.stringify(v)); } catch (e) { return null; } }
 function unlocked() { return Math.max(1, store('unlocked') || 1, QS.has('all') ? 4 : 0); }
 
-function startMode(mode, ch = 0) {
+function startMode(mode, ch = 0, carry = null) {
   const mapId = mode === 'story' ? CHAPTERS[ch].map : mode === 'wedding' ? 'mitrovica' : 'pallati';
   loadMap(mapId); freshState();
   G.mode = mode; G.chapter = ch; G.state = 'card'; G.stateT = 0;
+  initExplore(carry);
   if (mode === 'wedding') { const a = MAP.anchors.wedding || MAP.anchors.start, sp = freeNear(a[0], a[1], 60); START.x = sp.x; START.y = sp.y + 120; }
   if (mode === 'endless') { G.endlessBossMul = .6; }
   P.x = START.x; P.y = START.y; cam.x = P.x; cam.y = P.y;
@@ -793,7 +794,7 @@ function chapterComplete() {
 function afterChapterDone() {
   if (G.mode !== 'story') { toMenu(); return; }
   if (G.chapter >= CHAPTERS.length - 1) { G.chapterEnd = true; G.state = 'card'; showCard(STORY.end, () => { G.state = 'victory'; G.stateT = 0; G.finalWin = true; music('fest'); }); return; }
-  startMode('story', G.chapter + 1);
+  startMode('story', G.chapter + 1, { lek: G.lek || 0, up: G.up, max: P.max });
 }
 function toMenu() { freshState(); G.state = 'menu'; G.stateT = 0; G.menu = { list: 'main', i: 0 }; music('title'); }
 
@@ -980,3 +981,194 @@ drawVictory = function () {
 
 // test shortcut: ?mode=story&ch=2 | wedding | endless
 if (QS.get('mode')) setTimeout(() => startMode(QS.get('mode'), +(QS.get('ch') || 0)), 30);
+
+// ---------------------------------------------------------------------
+//  EXPLORATION: Lek, real shops, discoveries, supply drops
+// ---------------------------------------------------------------------
+const LORE = [
+  [/Ura e Ibrit/, 'The main bridge over the Ibër, joining the south and the north of Mitrovica.'],
+  [/Isa Boletini/, 'Isa Boletini (1864–1916), a leader of the Albanian national movement, born in Boletin near Mitrovica.'],
+  [/Minator/, 'The Trepça miners\' and partisans\' monument on the hill, designed by Bogdan Bogdanović (1973).'],
+  [/Isa Beg|Bajram Pasha/, 'One of the old mosques in the centre of Mitrovica.'],
+  [/Aqua Park/, 'The water park on the banks of the Ibër.'],
+  [/Adem Jashari/, 'Mitrovica\'s main stadium, home of KF Trepça and KF Trepça \'89.'],
+  [/Lumi Ibër/, 'The Ibër rises in Montenegro and flows on through Mitrovica.'],
+  [/Sitnic/, 'The Sitnica joins the Ibër at Mitrovica.'],
+  [/Muzeu i Mitrovic/, 'The Mitrovica city museum.'],
+  [/Kosova A/, 'A lignite power plant built from the 1960s, often called one of Europe\'s dirtiest.'],
+  [/Xhavit Haziri/, 'The central square of Obiliq.'],
+  [/Banesat e Bardha/, 'The white apartment blocks of Kodra e Diellit.'],
+  [/Pallati i Rinis/, 'Prishtina\'s Palace of Youth and Sports, opened in 1977.'],
+  [/NEWBORN/, 'Unveiled on 17 February 2008, the day Kosovo declared independence. Repainted every year.'],
+  [/Heroinat/, 'A memorial to the women who lived through the war, made of 20,000 pins.'],
+  [/Skënderbe/, 'Gjergj Kastrioti Skënderbeu (1405–1468), the national hero of the Albanians.'],
+  [/Nëna Terez|Nëna Terezë/, 'Named after Mother Teresa (1910–1997), born to an Albanian family in Skopje.'],
+  [/Katedralja/, 'The Cathedral of Saint Mother Teresa, consecrated in 2017.'],
+  [/Ibrahim Rugova/, 'Ibrahim Rugova (1944–2006), the first President of Kosovo.'],
+  [/Ismail Qemali/, 'Ismail Qemali (1844–1919), who declared Albania\'s independence in 1912.'],
+  [/Hasan Prishtina/, 'Hasan Prishtina (1873–1933), a leader of the Albanian independence movement.']
+];
+const KIND_EN = { museum: 'Museum', attraction: 'Sight', artwork: 'Public art', theatre: 'Theatre', library: 'Library', townhall: 'Town hall', station: 'Railway station', stadium: 'Stadium', park: 'Park', square: 'Square', arts_centre: 'Arts centre', gallery: 'Gallery', water_park: 'Water park', place_of_worship: 'Place of worship', historic: 'Statue', label: 'Landmark', statue: 'Statue', miners: 'Monument', skanderbeg: 'Statue', newborn: 'Monument', bridge: 'Bridge' };
+function loreFor(name) { for (const [re, t] of LORE) if (re.test(name)) return t; return null; }
+
+const SHOP_STOCK = {
+  food: ['qebapa', 'burek', 'flija'], bakery: ['burek', 'pite', 'bakllava'], cafe: ['makiato', 'caj'], pharmacy: ['medkit', 'vitamina'],
+  clothes: ['xhakete', 'patika'], shoes: ['patika', 'xhakete'], jewelry: ['zinxhir'], phone: ['kusherinjte', 'rimbushje'], market: ['kalash', 'fmj', 'burek'],
+  hair: ['fade'], fuel: ['radio', 'makiato'], shop: ['burek', 'makiato', 'patika']
+};
+const ITEMS = {
+  burek: { n: 'Burek me mish', en: '+35 health', p: 15, use: () => heal(35) },
+  pite: { n: 'Pite', en: '+50 health', p: 20, use: () => heal(50) },
+  qebapa: { n: 'Qebapa', en: '+70 health', p: 30, use: () => heal(70) },
+  flija: { n: 'Flija', en: '+15 max health and full heal', p: 60, use: () => { P.max += 15; P.hp = P.max; } },
+  bakllava: { n: 'Bakllava', en: 'sugar rush: +30% damage for 40 s', p: 25, use: () => { G.buffs.dmg = 40; heal(20); } },
+  makiato: { n: 'Makiato', en: '+30% speed for 40 s', p: 10, use: () => { G.buffs.spd = 40; } },
+  caj: { n: 'Çaj rusi', en: '+3 health per second for 30 s', p: 15, use: () => { G.buffs.regen = 30; } },
+  medkit: { n: 'Kuti e ndihmës së parë', en: 'full heal', p: 50, use: () => { P.hp = P.max; } },
+  vitamina: { n: 'Vitamina', en: '+10 max health', p: 40, use: () => { P.max += 10; heal(10); } },
+  patika: { n: 'Patika të reja', en: 'permanent +8% speed (max 3)', p: 60, max: 3, key: 'spd', use: () => { G.up.spd++; } },
+  xhakete: { n: 'Xhaketë lëkure', en: 'permanent -12% damage taken (max 3)', p: 90, max: 3, key: 'arm', use: () => { G.up.arm++; } },
+  zinxhir: { n: 'Zinxhir ari', en: '+25% Lek from everything (max 2)', p: 80, max: 2, key: 'lek', use: () => { G.up.lek++; } },
+  kusherinjte: { n: 'Thirr kushërinjtë', en: 'a Diaspora Strike', p: 140, use: () => { G.charges.d = (G.charges.d || 0) + 1; } },
+  rimbushje: { n: 'Rimbushje', en: 'refill your rifle', p: 40, use: () => { if (P.gun) P.ammo = P.maxAmmo; else G.charges.k++; } },
+  kalash: { n: 'Kalashnikov (Tirona)', en: 'a Kalashnikov', p: 70, use: () => { G.charges.k++; } },
+  fmj: { n: 'Fishekë FMJ', en: 'an FMJ Kalash', p: 120, use: () => { G.charges.f++; } },
+  fade: { n: 'Fade i ri', en: 'confidence: +20 max health', p: 40, use: () => { P.max += 20; heal(20); } },
+  radio: { n: 'Radio e pilotit', en: 'a carpet bomb', p: 220, use: () => { G.charges.b++; } }
+};
+function heal(n) { P.hp = Math.min(P.max, P.hp + n); }
+function lekMul() { return 1 + .25 * (G.up ? G.up.lek : 0); }
+function addLek(n, x, y) { n = Math.round(n * lekMul()); G.lek = (G.lek || 0) + n; if (x !== undefined) floater(x, y - 40, '+' + n + ' LEK', '#9dff7a', 14, .8); }
+function initExplore(carry) {
+  G.lek = carry ? carry.lek : 0; G.up = carry ? { ...carry.up } : { spd: 0, arm: 0, lek: 0 }; G.buffs = { dmg: 0, spd: 0, regen: 0 };
+  if (carry) P.max = carry.max;
+  P.hp = P.max;
+  G.found = new Set(); G.crate = null; G.shopOpen = null;
+  const n = landmarks.filter(L => L.kind !== 'square').length + sights.length; G.foundTotal = n;
+}
+// coins from kills
+const _killEnemy2 = killEnemy;
+killEnemy = function (e, src, a) {
+  const was = e.dead; _killEnemy2(e, src, a);
+  if (!was && e.dead && G.mode && (G.state === 'play' || G.state === 'boss') && Math.random() < (e.type === 'brute' || e.type === 'taxi' ? 1 : .3))
+    G.pickups.push({ x: e.x + rnd(-8, 8), y: e.y + rnd(-8, 8), t: 0, kind: 'lek', v: e.type === 'brute' || e.type === 'taxi' ? 12 : rint(2, 5) });
+};
+function updateExplore(dt) {
+  if (!G.up) return;
+  // buffs
+  for (const k in G.buffs) G.buffs[k] = Math.max(0, G.buffs[k] - dt);
+  if (G.buffs.regen > 0) heal(3 * dt);
+  // pickups: lek magnet
+  for (const p of G.pickups) if (p.kind === 'lek' && !p.taken) { const d = Math.hypot(p.x - P.x, p.y - P.y); if (d < 90) { p.x += (P.x - p.x) * dt * 8; p.y += (P.y - p.y) * dt * 8; } if (d < 22) { p.taken = true; addLek(p.v, P.x, P.y); sfx('pickup'); } }
+  // discoveries
+  for (const L of landmarks) if (L.kind !== 'square' && !G.found.has(L.name) && Math.hypot(L.x - P.x, L.y - P.y) < 200) discover(L.name, KIND_EN[L.kind] || 'Landmark', 50);
+  for (const s of sights) if (!G.found.has(s.name) && Math.hypot(s.x - P.x, s.y - P.y) < 150) discover(s.name, KIND_EN[s.kind] || 'Sight', 25);
+  // banks and ATMs pay out once per wave
+  for (const s of shops) if (s.cat === 'bank' && s.visitedWave !== G.wave && Math.hypot(s.door.x - P.x, s.door.y - P.y) < 40) { s.visitedWave = G.wave; addLek(rint(30, 60), P.x, P.y); sfx('qok'); floater(P.x, P.y - 70, s.name.toUpperCase(), '#9fd3ff', 13, 1.2); }
+  // nearest shop door for the prompt
+  G.nearShop = null; let bd = 46;
+  for (const s of shops) { if (s.cat === 'bank') continue; const d = Math.hypot(s.door.x - P.x, s.door.y - P.y); if (d < bd) { bd = d; G.nearShop = s; } }
+  if (G.nearShop && (kp.KeyE || tp.shop) && G.state !== 'bossIntro') openShop(G.nearShop);
+  // supply drop
+  if (G.state === 'play' && G.ws && !G.crate && G.ws.t > 12 && !G.ws.crateDone) spawnCrate();
+  const c = G.crate;
+  if (c) {
+    c.t += dt;
+    if (c.t > 2.2 && Math.hypot(c.x - P.x, c.y - P.y) < 34) {
+      G.ws && (G.ws.crateDone = true); G.crate = null; sfx('ready'); addShake(.1);
+      if (Math.random() < .55) { const v = rint(70, 140); addLek(v, P.x, P.y); banner('PAKO NGA DIASPORA', '+' + Math.round(v * lekMul()) + ' LEK', 1.8); }
+      else { const k = pick(['k', 'k', 'f', 'd']); G.charges[k] = (G.charges[k] || 0) + 1; banner('PAKO NGA DIASPORA', { k: 'TIRANA KALASHNIKOV', f: 'FMJ KALASH', d: 'DIASPORA STRIKE' }[k], 1.8); }
+    }
+    if (G.state !== 'play') G.crate = null;
+  }
+}
+function discover(name, kind, lek) {
+  G.found.add(name); addLek(lek); G.score += 250; sfx('qperfect');
+  G.disc = { name, kind, lore: loreFor(name), t: 0 };
+}
+function spawnCrate() {
+  for (let i = 0; i < 80; i++) {
+    const c = rint(0, GW * GH - 1); if (blocked[c] || flow[c] < 22 || flow[c] > 50) continue;
+    G.crate = { x: (c % GW + .5) * CELL, y: ((c / GW | 0) + .5) * CELL, t: 0 }; G.ws.crateDone = true;
+    say('KUSHËRIRI', 'Flamur! Ta lshuem nji pako me parashutë! Shiko hartën!', 2.6, 'Flamur! We dropped you a parcel by parachute! Check the map!'); return;
+  }
+}
+function drawCrate() {
+  const c = G.crate; if (!c) return;
+  const fall = Math.max(0, 1 - c.t / 2.2), z = fall * 320;
+  ctx.fillStyle = `rgba(0,0,0,${.25 + (1 - fall) * .2})`; ctx.beginPath(); ctx.ellipse(c.x, c.y, 16, 7, 0, 0, TAU); ctx.fill();
+  ctx.save(); ctx.translate(c.x, c.y - z);
+  if (fall > 0) { ctx.strokeStyle = '#ddd'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-12, -14); ctx.lineTo(0, -60); ctx.lineTo(12, -14); ctx.stroke(); ctx.fillStyle = '#c8102e'; ctx.beginPath(); ctx.arc(0, -60, 26, Math.PI, 0); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillRect(-4, -84, 8, 24); }
+  ctx.fillStyle = '#7a5a2b'; ctx.fillRect(-14, -24, 28, 24); ctx.fillStyle = '#5a4020'; ctx.fillRect(-14, -14, 28, 3); ctx.fillRect(-2, -24, 4, 24);
+  ctx.fillStyle = '#fff'; ctx.font = `8px ${FT}`; ctx.fillText('DIASPORA', -12, -3);
+  ctx.restore();
+  if (fall <= 0) { ctx.strokeStyle = `rgba(157,255,122,${.5 + Math.sin(G.time * 6) * .3})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(c.x, c.y, 30, 14, 0, 0, TAU); ctx.stroke(); }
+}
+// --- the shop screen (pauses the action)
+function openShop(s) {
+  G.shopOpen = { s, stock: (SHOP_STOCK[s.cat] || SHOP_STOCK.shop).map(k => ({ k, ...ITEMS[k] })), msg: '' };
+  sfx('click'); if (VOICE.ok) speechSynthesis.cancel();
+  speak(pick(['Mirë se vjen!', 'Urdhëro!', 'Çka t\'duhet, vlla?']), 'DAJA', true);
+}
+function shopCan(it) { return (G.lek || 0) >= it.p && !(it.max && G.up[it.key] >= it.max); }
+function buyItem(it) {
+  if (it.max && G.up[it.key] >= it.max) { G.shopOpen.msg = 'You already have the most of these.'; sfx('qbad'); return; }
+  if ((G.lek || 0) < it.p) { G.shopOpen.msg = 'Not enough Lek. Kill zombies, find banks and supply drops.'; sfx('qbad'); return; }
+  G.lek -= it.p; it.use(); sfx('pickup'); G.shopOpen.msg = 'Bought: ' + it.n + '.';
+}
+function shopLayout() {
+  const so = G.shopOpen, w = Math.min(520, W - 30), h = 96 + so.stock.length * 54 + 40, x = W / 2 - w / 2, y = H / 2 - h / 2;
+  return { x, y, w, h, rows: so.stock.map((it, i) => ({ it, x: x + 16, y: y + 84 + i * 54, w: w - 32, h: 46 })), close: { x: x + w - 40, y: y + 12, w: 28, h: 28 } };
+}
+function updateShop() {
+  const so = G.shopOpen, L = shopLayout();
+  const tap = mouse.lp ? { x: mouse.x, y: mouse.y } : tp.any && G.lastTap ? G.lastTap : null;
+  for (let i = 0; i < so.stock.length; i++) if (kp['Digit' + (i + 1)]) buyItem(so.stock[i]);
+  if (tap) {
+    for (const r of L.rows) if (tap.x > r.x && tap.x < r.x + r.w && tap.y > r.y && tap.y < r.y + r.h) buyItem(r.it);
+    const c = L.close; if (tap.x > c.x && tap.x < c.x + c.w && tap.y > c.y && tap.y < c.y + c.h) G.shopOpen = null;
+    if (tap.x < L.x || tap.x > L.x + L.w || tap.y < L.y || tap.y > L.y + L.h) G.shopOpen = null;
+  }
+  if (kp.Escape || kp.KeyE && G.shopOpen && G.shopOpen.t > .2) G.shopOpen = null;
+  if (G.shopOpen) G.shopOpen.t = (G.shopOpen.t || 0) + 1 / 60;
+}
+function drawShop() {
+  const so = G.shopOpen; if (!so) return; const L = shopLayout(), col = SHOP_COL[so.s.cat] || '#333';
+  ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#15171c'; rrect(L.x, L.y, L.w, L.h, 12); ctx.fill(); ctx.fillStyle = col; rrect(L.x, L.y, L.w, 64, 12); ctx.fill(); ctx.fillRect(L.x, L.y + 50, L.w, 14);
+  txt(so.s.name.toUpperCase(), L.x + 18, L.y + 32, 26, '#fff', 'left', FT); txt(MAP.name + '  •  ' + { food: 'restaurant', cafe: 'café', bakery: 'bakery', pharmacy: 'pharmacy', clothes: 'clothes shop', shoes: 'shoe shop', jewelry: 'jeweller', phone: 'phone shop', market: 'market', hair: 'barber', fuel: 'petrol station', shop: 'shop' }[so.s.cat], L.x + 18, L.y + 52, 12, 'rgba(255,255,255,.8)', 'left', FB);
+  txt('LEK ' + (G.lek || 0), L.x + L.w - 54, L.y + 38, 22, '#9dff7a', 'right', FT);
+  txt('✕', L.close.x + 14, L.close.y + 21, 20, '#fff', 'center', FB);
+  for (let i = 0; i < L.rows.length; i++) {
+    const r = L.rows[i], it = r.it, ok = shopCan(it), maxed = it.max && G.up[it.key] >= it.max;
+    ctx.fillStyle = ok ? 'rgba(255,255,255,.08)' : 'rgba(255,255,255,.03)'; rrect(r.x, r.y, r.w, r.h, 8); ctx.fill();
+    txt((isTouch ? '' : (i + 1) + '  ') + it.n, r.x + 12, r.y + 20, 18, ok ? '#fff' : '#777', 'left', FT);
+    txt(it.en + (it.max ? '  (' + G.up[it.key] + '/' + it.max + ')' : ''), r.x + 12, r.y + 37, 12, ok ? '#cfd6e0' : '#666', 'left', FB);
+    txt(maxed ? 'MAX' : it.p + ' LEK', r.x + r.w - 12, r.y + 29, 18, ok ? '#9dff7a' : '#a55', 'right', FT);
+  }
+  txt(so.msg || (isTouch ? 'Tap an item to buy. Tap outside to leave.' : 'Press 1–' + L.rows.length + ' or click to buy. E or Esc to leave.'), W / 2, L.y + L.h - 16, 13, '#ffe08a', 'center', FB);
+}
+function drawExploreHUD() {
+  if (!G.up) return; const small = W < 640;
+  const y0 = isTouch ? 168 : 92;
+  txt('LEK ' + (G.lek || 0), 16, y0, 18, '#9dff7a', 'left', FT, 3);
+  const b = []; if (G.buffs.spd > 0) b.push('MAKIATO ' + Math.ceil(G.buffs.spd)); if (G.buffs.dmg > 0) b.push('SUGAR RUSH ' + Math.ceil(G.buffs.dmg)); if (G.buffs.regen > 0) b.push('ÇAJ ' + Math.ceil(G.buffs.regen));
+  if (G.up.spd || G.up.arm || G.up.lek) b.push((G.up.spd ? 'PATIKA x' + G.up.spd + ' ' : '') + (G.up.arm ? 'XHAKETË x' + G.up.arm + ' ' : '') + (G.up.lek ? 'ZINXHIR x' + G.up.lek : ''));
+  if (b.length) txt(b.join('  •  '), 16, y0 + 17, 12, '#ffe08a', 'left', FB, 3);
+  if (!isTouch || !small) txt('ZBULIME ' + G.found.size + ' / ' + G.foundTotal, W - 16, small ? 150 : 214, 14, '#9fd3ff', 'right', FT, 3);
+  if (G.nearShop && !G.shopOpen) { const s = G.nearShop; txt((isTouch ? 'TAP HYR' : 'E — HYR') + ':  ' + s.name.toUpperCase(), W / 2, H / 2 + 62, 18, '#fff', 'center', FT, 4); }
+  if (G.disc) {
+    const d = G.disc; d.t += 1 / 60; const a = clamp(Math.min(d.t * 3, (5.5 - d.t) * 2), 0, 1);
+    if (a <= 0 && d.t > 1) G.disc = null;
+    else { ctx.globalAlpha = a; const w = Math.min(520, W - 30), y = H * .2; ctx.fillStyle = 'rgba(10,14,20,.8)'; rrect(W / 2 - w / 2, y, w, d.lore ? 74 : 52, 10); ctx.fill(); ctx.strokeStyle = '#9fd3ff'; ctx.lineWidth = 1.5; ctx.stroke(); txt('ZBULUAR — ' + d.kind.toUpperCase(), W / 2, y + 18, 12, '#9fd3ff', 'center', FB); txt(d.name.toUpperCase(), W / 2, y + 40, 20, '#fff', 'center', FT); if (d.lore) wrapText(d.lore, W / 2, y + 60, w - 30, 12, '#cfd6e0', `italic 400 12px ${FB}`); ctx.globalAlpha = 1; }
+  }
+  // arrow to the supply drop when it is off screen
+  if (G.crate) { const s = worldToScreen(G.crate.x, G.crate.y); if (s.x < 20 || s.x > W - 20 || s.y < 20 || s.y > H - 20) { const a = Math.atan2(s.y - H / 2, s.x - W / 2), r = Math.min(W, H) * .42; ctx.save(); ctx.translate(W / 2 + Math.cos(a) * r, H / 2 + Math.sin(a) * r); ctx.rotate(a); ctx.fillStyle = '#9dff7a'; ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(-8, -9); ctx.lineTo(-8, 9); ctx.fill(); ctx.restore(); } }
+}
+function drawMinimapX(x, y, s) {
+  if (!G.up) return;
+  ctx.fillStyle = '#ffcf4a'; for (const sh of shops) if (sh.cat !== 'bank') ctx.fillRect(x + sh.x * s - .5, y + sh.y * s - .5, 1.5, 1.5);
+  ctx.fillStyle = '#5ab0ff'; for (const sh of shops) if (sh.cat === 'bank') ctx.fillRect(x + sh.x * s - 1, y + sh.y * s - 1, 2, 2);
+  for (const L of [...landmarks.filter(l => l.kind !== 'square'), ...sights]) { const f = G.found.has(L.name); ctx.fillStyle = f ? 'rgba(159,211,255,.5)' : '#fff'; ctx.font = `700 ${f ? 7 : 9}px ${FB}`; ctx.textAlign = 'center'; ctx.fillText(f ? '•' : '?', x + L.x * s, y + L.y * s + 3); ctx.textAlign = 'left'; }
+  if (G.crate) { ctx.fillStyle = '#9dff7a'; circ(x + G.crate.x * s, y + G.crate.y * s, 3 + Math.sin(G.time * 6)); ctx.fill(); }
+}

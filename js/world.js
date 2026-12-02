@@ -98,6 +98,7 @@ function loadMap(id) {
   trees = trees.filter(t => okAt(t.x, t.y, 3) && !onRoadF(t.x, t.y, 10)).slice(0, 3500);
   lamps = lamps.filter(l => okAt(l.x, l.y, 3));
   for (const t of trees) stampFine(t.x, t.y, 9, 4);
+  loadShops(M);
   START = freeNear(M.anchors.start ? M.anchors.start[0] : WW / 2, M.anchors.start ? M.anchors.start[1] : WH / 2, 20);
   buildFlowBlocked();
   tiles.clear(); decals.length = 0; resetSprites();
@@ -472,6 +473,7 @@ function drawBldCached(b) {
   }
   ctx.drawImage(s.c, s.ox, s.oy, s.w, s.h);
   if (b.flag || b.banner) drawBldFlags(b);
+  if (b.shops) for (const sh of b.shops) drawShopFront(sh);
 }
 function drawBldFlags(b) {
   const p = b.pts, H = b.H, cx = (b.bb[0] + b.bb[2]) / 2, cy = (b.bb[1] + b.bb[3]) / 2 - H;
@@ -498,3 +500,58 @@ function lightBlob() {
   x.fillStyle = gr; x.fillRect(0, 0, 128, 128); LIGHT_BLOB = c; return c;
 }
 function resetSprites() { SPR.clear(); TREE_SPR.clear(); }
+
+// ---------- shops & sights from OSM ----------
+let shops = [], sights = [];
+const SIGHT_KINDS = new Set(['museum', 'attraction', 'artwork', 'theatre', 'library', 'townhall', 'station', 'stadium', 'park', 'square', 'arts_centre', 'gallery', 'water_park', 'place_of_worship']);
+const STATUES = /Rugova|Ismail Qemali|Nëna Terezë|Hasan Prishtina|Skënderbe|Isa Boletini|Zahir Pajaziti/i;
+const SKIP_SIGHT = /Përkujtimore|Pagjetur|Vrasj|Dëshmor|poginul|Varrez|1998|1999|Luft|KFOR|September|Demonstrat|Ushtar|Spomenik/i;
+const SHOP_COL = { food: '#b3261e', cafe: '#6b3e1f', bakery: '#c98a2b', bank: '#1f4f8a', pharmacy: '#1a8a4a', clothes: '#5a2a7a', shoes: '#5a2a7a', jewelry: '#a8842a', phone: '#d24a1a', market: '#2a6b3a', hair: '#b0467a', fuel: '#333', shop: '#3d4f6a' };
+function southEdgeAt(b, x) {
+  const p = b.pts, n = p.length / 2; let best = null;
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n, ax = p[i * 2], ay = p[i * 2 + 1], bx = p[j * 2], by = p[j * 2 + 1];
+    const ex = bx - ax, ey = by - ay, L = Math.hypot(ex, ey) || 1; let ny = -ex / L; if (b.ccw) ny = -ny;
+    if (ny <= .3 || x < Math.min(ax, bx) + 6 || x > Math.max(ax, bx) - 6) continue;
+    const y = ay + (x - ax) / (ex || 1e-6) * ey; if (!best || y > best.y) best = { y, len: L };
+  }
+  return best;
+}
+function loadShops(M) {
+  shops = []; sights = [];
+  const taken = [];
+  for (const [cat, x, y, name] of (M.shops || [])) {
+    if (taken.some(t => Math.abs(t.x - x) < 46 && Math.abs(t.y - y) < 46)) continue;
+    // nearest building whose outline is close
+    let bb = null, bd = 70;
+    const gx = clamp(x / BB | 0, 0, BGW - 1), gy = clamp(y / BB | 0, 0, BGH - 1);
+    for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) { const c = BGRID[clamp(gy + oy, 0, BGH - 1) * BGW + clamp(gx + ox, 0, BGW - 1)]; for (const i of c) { const b = buildings[i]; const d = Math.max(b.bb[0] - x, 0, x - b.bb[2]) + Math.max(b.bb[1] - y, 0, y - b.bb[3]); if (d < bd) { bd = d; bb = b; } } }
+    let sx = x, sy = y, wall = null;
+    if (bb) { sx = clamp(x, bb.bb[0] + 14, bb.bb[2] - 14); wall = southEdgeAt(bb, sx); if (wall) sy = wall.y; else sy = bb.bb[3]; }
+    const door = freeNear(sx, sy + 22, 12);
+    if (Math.hypot(door.x - sx, door.y - sy) > 90) continue;
+    const s = { cat, name, x: sx, y: sy, door, b: bb, seed: hash(x * 1.7 + y), visitedWave: -1 };
+    shops.push(s); taken.push(s); if (bb) (bb.shops = bb.shops || []).push(s);
+  }
+  for (const [kind, x, y, name] of (M.sights || [])) {
+    if (kind === 'historic' ? !STATUES.test(name) : !SIGHT_KINDS.has(kind)) continue;
+    if (SKIP_SIGHT.test(name)) continue;
+    if (landmarks.some(L => Math.hypot(L.x - x, L.y - y) < 160)) continue;
+    if (sights.some(s => Math.hypot(s.x - x, s.y - y) < 160)) continue;
+    sights.push({ kind, name, x, y });
+  }
+}
+function drawShopFront(s) {
+  const b = s.b, col = SHOP_COL[s.cat] || '#3d4f6a';
+  ctx.font = `700 9px ${FB}`; const tw = Math.min(118, ctx.measureText(s.name).width + 10), y = s.y - 24;
+  // lit shop window under the sign
+  ctx.fillStyle = 'rgba(255,214,140,.85)'; ctx.fillRect(s.x - tw / 2 + 3, s.y - 13, tw - 6, 11);
+  ctx.fillStyle = 'rgba(0,0,0,.35)'; for (let k = s.x - tw / 2 + 10; k < s.x + tw / 2 - 4; k += 12) ctx.fillRect(k, s.y - 13, 1, 11);
+  if (['food', 'cafe', 'bakery'].includes(s.cat)) { for (let k = 0; k < tw; k += 8) { ctx.fillStyle = (k / 8) % 2 ? '#f1ece0' : col; ctx.beginPath(); ctx.moveTo(s.x - tw / 2 + k, y + 11); ctx.lineTo(s.x - tw / 2 + k + 8, y + 11); ctx.lineTo(s.x - tw / 2 + k + 9, y + 17); ctx.lineTo(s.x - tw / 2 + k - 1, y + 17); ctx.fill(); } }
+  ctx.fillStyle = col; ctx.fillRect(s.x - tw / 2, y, tw, 11); ctx.strokeStyle = 'rgba(0,0,0,.4)'; ctx.lineWidth = 1; ctx.strokeRect(s.x - tw / 2, y, tw, 11);
+  ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText(s.name, s.x, y + 8.5, tw - 6); ctx.textAlign = 'left';
+}
+function drawTerrace(s) {
+  if (!['food', 'cafe', 'bakery'].includes(s.cat)) return;
+  for (let i = 0; i < 2; i++) { const x = s.door.x + (i ? 24 : -24), y = s.door.y + 10; ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(x + 3, y + 2, 12, 5, 0, 0, TAU); ctx.fill(); ctx.fillStyle = '#555'; ctx.fillRect(x - 1, y - 22, 2, 22); ctx.fillStyle = s.seed > .5 ? '#c8102e' : '#efe9dc'; ctx.beginPath(); ctx.ellipse(x, y - 24, 14, 7, 0, 0, TAU); ctx.fill(); }
+}

@@ -140,13 +140,14 @@ function touchButtons() {
     if (q && q.step === 'seq') { const cx = 110, cy = H - 220; b.push({ id: 'U', x: cx, y: cy - 62, r: 34, label: '▲' }, { id: 'D', x: cx, y: cy + 62, r: 34, label: '▼' }, { id: 'L', x: cx - 62, y: cy, r: 34, label: '◀' }, { id: 'R', x: cx + 62, y: cy, r: 34, label: '▶' }); }
     return b;
   }
-  if (!['play', 'break', 'boss'].includes(G.state)) return b;
+  if (G.shopOpen || !['play', 'break', 'boss'].includes(G.state)) return b;
   b.push({ id: 'atk', x: W - 86, y: H - 96, r: 50, label: P.weapon === 'gun' ? 'FIRE' : 'SLASH' });
   b.push({ id: 'heavy', x: W - 196, y: H - 62, r: 36, label: 'HEAVY' });
   b.push({ id: 'dodge', x: W - 70, y: H - 212, r: 36, label: 'ROLL' });
   if (P.gun) b.push({ id: 'swap', x: W - 172, y: H - 170, r: 28, label: 'SWAP' });
   const sx = W - 46; ['s1', 's2', 's3', 's4', 's5'].forEach((id, i) => b.push({ id, x: i < 3 ? sx : sx - 58, y: H - 300 - (i % 3) * 62 - (i >= 3 ? 31 : 0), r: 24, label: String(i + 1), streak: i }));
   b.push({ id: 'pause', x: W - 30, y: 30, r: 20, label: 'II' });
+  if (G.nearShop) b.push({ id: 'shop', x: W / 2, y: H / 2 + 100, r: 30, label: 'HYR' });
   return b;
 }
 function hitButton(x, y) { for (const b of touchButtons()) if (Math.hypot(x - b.x, y - b.y) < b.r + 8) return b; return null; }
@@ -484,6 +485,7 @@ function waveClear() {
 function hurtPlayer(dmg, sx, sy, kb = 220) {
   if (P.inv > 0 || !P.alive || G.state === 'qte' || G.state === 'bossIntro') return false;
   if (G.god) dmg = 0;
+  if (G.up) dmg *= 1 - .12 * G.up.arm;
   P.hp -= dmg; P.inv = .45; P.hurtFlash = 1; G.redFlash = .5;
   const a = Math.atan2(P.y - sy, P.x - sx); P.kx += Math.cos(a) * kb; P.ky += Math.sin(a) * kb;
   G.streak = Math.max(0, G.streak - 3);
@@ -508,7 +510,7 @@ function startHeavy(aim, c) {
 function doMelee() {
   const h = P.atkKind === 'h', c = P.heavyC || 0, step = P.atkStep;
   const range = h ? 104 + 34 * c : (step === 2 ? 94 : 78), arc = h ? 3.4 : (step === 2 ? 3.8 : 2.2);
-  const dmg = h ? 45 + 70 * c : (step === 2 ? 36 : 20 + rnd(0, 6)), kb = h ? 380 + 260 * c : (step === 2 ? 340 : 150);
+  const dmg = (h ? 45 + 70 * c : (step === 2 ? 36 : 20 + rnd(0, 6))) * (G.buffs && G.buffs.dmg > 0 ? 1.3 : 1), kb = h ? 380 + 260 * c : (step === 2 ? 340 : 150);
   G.fx.push({ t: 'slash', x: P.x, y: P.y - 14, a: P.atkA, arc, range, life: h ? .24 : .17, max: h ? .24 : .17, heavy: h, dir: P.swingDir, c });
   let hits = 0;
   for (const e of G.enemies) {
@@ -543,7 +545,7 @@ function fireGun(aim) {
   P.fireCd = fmj ? .072 : .088;
   const spr = fmj ? .03 : .065, a = aim + rnd(-spr, spr);
   const mx = P.x + Math.cos(aim) * 36, my = P.y + Math.sin(aim) * 36;
-  G.bullets.push({ x: mx, y: my, px: mx, py: my, vx: Math.cos(a) * 1900, vy: Math.sin(a) * 1900, dmg: fmj ? 18 : 11, pierce: fmj ? 4 : 0, ap: fmj, life: .55, hit: new Set(), fmj });
+  G.bullets.push({ x: mx, y: my, px: mx, py: my, vx: Math.cos(a) * 1900, vy: Math.sin(a) * 1900, dmg: (fmj ? 18 : 11) * (G.buffs && G.buffs.dmg > 0 ? 1.3 : 1), pierce: fmj ? 4 : 0, ap: fmj, life: .55, hit: new Set(), fmj });
   P.ammo--; P.recoil = 1;
   light(mx, my, 150, .95, .05);
   G.fx.push({ t: 'muzzle', x: mx, y: my - 14, a: aim, life: .05, max: .05, fmj });
@@ -556,7 +558,8 @@ function updatePlayer(dt) {
   P.inv -= dt; P.dodgeCd -= dt; P.fireCd -= dt; P.comboWin -= dt; P.hurtFlash = Math.max(0, P.hurtFlash - dt * 3); P.recoil = Math.max(0, P.recoil - dt * 12);
   const aim = Math.atan2(inp.ay - P.y, inp.ax - P.x);
   const locked = G.state === 'bossIntro';
-  let vx = locked ? 0 : inp.mx * 235, vy = locked ? 0 : inp.my * 235;
+  const spdM = G.up ? (1 + .08 * G.up.spd) * (G.buffs.spd > 0 ? 1.3 : 1) : 1;
+  let vx = locked ? 0 : inp.mx * 235 * spdM, vy = locked ? 0 : inp.my * 235 * spdM;
   if (!locked && inp.dodgeP && P.dodgeCd <= 0 && P.dodgeT <= 0 && !(P.atkT > 0 && P.atkKind === 'h' && P.atkHit === false && P.atkT < .25)) {
     P.dodgeA = (inp.mx || inp.my) ? Math.atan2(inp.my, inp.mx) : aim; P.dodgeT = .26; P.inv = Math.max(P.inv, .32); P.dodgeCd = .5;
     P.charging = false; P.charge = 0; if (P.atkT > 0) P.atkT = 0; sfx('whoosh');
@@ -590,7 +593,7 @@ function updatePlayer(dt) {
   P.moving = Math.abs(vx) + Math.abs(vy) > 12; if (P.moving) P.walk += dt * 13;
   if (P.atkT <= 0 && P.dodgeT <= 0) P.face = aim;
   // pickups
-  for (const p of G.pickups) if (!p.taken && Math.hypot(p.x - P.x, p.y - P.y) < 30) { p.taken = true; P.hp = Math.min(P.max, P.hp + 25); floater(P.x, P.y - 50, '+25 BUREK', '#ffd98a', 16, 1); sfx('pickup'); bark('burek'); }
+  for (const p of G.pickups) if (!p.taken && p.kind !== 'lek' && Math.hypot(p.x - P.x, p.y - P.y) < 30) { p.taken = true; P.hp = Math.min(P.max, P.hp + 25); floater(P.x, P.y - 50, '+25 BUREK', '#ffd98a', 16, 1); sfx('pickup'); bark('burek'); }
   G.pickups = G.pickups.filter(p => !p.taken);
 }
 function updateStreakInput() {
@@ -1199,6 +1202,7 @@ function update(rdt) {
     return;
   }
   const playable = ['play', 'break', 'boss'].includes(G.state);
+  if (G.shopOpen) { updateShop(); updateCamera(rdt); return; }
   if (playable && inp.pauseP && !(G.targeting && kp.Escape)) { G.paused = !G.paused; if (G.paused) sfx('click'); }
   if (G.paused) { if (inp.attackP || tp.any) G.paused = false; return; }
   let dt = rdt;
@@ -1210,7 +1214,7 @@ function update(rdt) {
   }
   if (G.state === 'bossIntro') updateBossIntro(rdt);
   if (G.state === 'qte') { dt = updateQTE(rdt); if (G.state === 'qte') updateQTEBombs(rdt); }
-  if (playable) { G.runT += dt; updateStreakInput(); updatePlayer(dt); }
+  if (playable) { G.runT += dt; updateStreakInput(); updatePlayer(dt); updateExplore(dt); }
   if (G.state === 'play') updateWaves(dt);
   if (G.state === 'break') { G.breakT -= dt; if (G.breakT <= 0) afterBreak(); }
   if (G.state === 'bossDead') updateBossDead(rdt);
@@ -1587,6 +1591,7 @@ function drawAirFx() {
 }
 function drawPickups() {
   for (const p of G.pickups) {
+    if (p.kind === 'lek') { const b = Math.sin(p.t * 6) * 2; shadow(p.x, p.y, 6, 2.5, .3); ctx.fillStyle = '#e8c34a'; circ(p.x, p.y - 10 + b, 5); ctx.fill(); ctx.fillStyle = '#b8902a'; circ(p.x, p.y - 10 + b, 3); ctx.fill(); continue; }
     const b = Math.sin(p.t * 4) * 3; shadow(p.x, p.y, 11, 4, .3);
     ctx.save(); ctx.translate(p.x, p.y - 14 + b);
     ctx.fillStyle = '#d99a3e'; ctx.beginPath(); ctx.arc(0, 0, 11, 0, TAU); ctx.fill();
@@ -1638,7 +1643,8 @@ function render() {
   drawGround(vx0, vy0, vx1, vy1);
   riverShimmer(vx0, vy0, vx1, vy1);
   drawParts('ground');
-  drawGroundFx(); drawCones(); drawSmogs(); drawWedding();
+  drawGroundFx(); drawCones(); drawSmogs(); drawWedding(); drawCrate();
+  for (const sh of shops) if (sh.door.x > vx0 - 60 && sh.door.x < vx1 + 60 && sh.door.y > vy0 - 60 && sh.door.y < vy1 + 60) drawTerrace(sh);
   // sorted drawables
   const list = [];
   const inView = (x, y, m = 120) => x > vx0 - m && x < vx1 + m && y > vy0 - m && y < vy1 + m;
@@ -1788,7 +1794,9 @@ function drawHUD() {
   if (G.state === 'victory') drawVictory();
   if (G.paused) { ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(0, 0, W, H); txt('PAUSED', W / 2, H / 2, 72, '#fff', 'center', FT, 6); txt((isTouch ? 'TAP' : 'CLICK') + ' TO RESUME  •  M TO MUTE', W / 2, H / 2 + 36, 18, '#ccc', 'center', FT); }
   if (G.volT && (G.volT.t -= 1 / 60) > 0) { ctx.fillStyle = 'rgba(0,0,0,.6)'; rrect(W / 2 - 110, H / 2 - 24, 220, 48, 8); ctx.fill(); txt('MUSIC ' + Math.round(MUS.level * 100) + '%', W / 2, H / 2 + 8, 24, '#ffe08a', 'center', FT); }
-  if (isTouch && (playable || G.state === 'qte')) drawTouch();
+  if (playable) drawExploreHUD();
+  drawShop();
+  if (isTouch && (playable || G.state === 'qte') && !G.shopOpen) drawTouch();
 }
 function drawStreaks(small) {
   const tiers = [['TIRANA KALASHNIKOV', 8, 'k'], ['FMJ UPGRADE', 18, 'f'], ['CARPET BOMB', 30, 'b']];
@@ -1811,6 +1819,7 @@ function drawMinimap(small) {
   const mw = small ? 110 : 170, mh = mw * WH / WW, x = W - mw - 16, y = 16, s = mw / WW;
   ctx.fillStyle = 'rgba(10,14,12,.75)'; ctx.fillRect(x - 2, y - 2, mw + 4, mh + 4);
   if (minimapCv) ctx.drawImage(minimapCv, x, y, mw, mh);
+  drawMinimapX(x, y, s);
   ctx.fillStyle = '#ff3b2f'; for (const e of G.enemies) ctx.fillRect(x + e.x * s - 1, y + e.y * s - 1, 2, 2);
   if (G.boss && (G.state === 'boss')) { ctx.fillStyle = '#ffcf4a'; circ(x + G.boss.x * s, y + G.boss.y * s, 4); ctx.fill(); }
   ctx.fillStyle = '#fff'; circ(x + P.x * s, y + P.y * s, 3); ctx.fill();

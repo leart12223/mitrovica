@@ -4,6 +4,26 @@ A top-down zombie brawler across real places in Kosovo: Mitrovica, Obiliq, Bregu
 
 Open `index.html` in a desktop or mobile browser. There's no build step: the maps, scripts and music sit next to it in `maps/`, `js/` and `music/`.
 
+## Exploring
+- **Real shops, restaurants and cafés.** Hundreds of them are on the maps with their real names and positions from OpenStreetMap (Hit Caffe, River Side, Route 66, Pasticeria Parisi, Royal Mall...). Each has a sign on its building and tables outside. Walk to a door and press **E** (or tap **HYR**) to go in; the action pauses while you shop.
+- **What each kind of shop sells:**
+
+  | Shop | Stock |
+  |---|---|
+  | Bakery | burek, pite, bakllava (sugar rush) |
+  | Restaurant | qebapa, flija (+max health) |
+  | Café | makiato (speed), çaj rusi (healing over time) |
+  | Pharmacy | medkit, vitamins |
+  | Clothes and shoes | patika (+speed), leather jacket (armour) |
+  | Jeweller | gold chain (more Lek) |
+  | Phone shop | Diaspora Strike, rifle refill |
+  | Market | Kalashnikov, FMJ |
+  | Barber | +max health |
+  | Petrol station | the pilot's radio (carpet bomb) |
+- **Lek (money).** Zombies drop coins. Real banks and ATMs pay out once per wave if you walk up to them. Lek and upgrades carry over between story chapters.
+- **Discoveries.** Landmarks and sights (statues, museums, theatres, squares, parks, stations) show as **?** on the minimap. Finding one gives Lek and a short real fact. War memorials are deliberately left out of this.
+- **Supply drops.** Every wave, a diaspora parcel parachutes somewhere on the map, shown on the minimap and by an arrow. It holds Lek or a killstreak.
+
 ## Waves
 Every wave is a countdown. Survive until the clock hits zero and the rest of the wave collapses. Zombies keep coming the whole time, faster and in bigger numbers as the clock runs down, and heavier types show up more often near the end. Each wave lasts longer than the one before:
 - **Story:** 45 s, 65 s, 85 s, then 105 s.
