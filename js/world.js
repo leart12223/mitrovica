@@ -45,7 +45,7 @@ function loadMap(id) {
   for (const [kind, lv, fl, p, name] of M.bld) {
     if (p.length < 6) continue;
     const pts = Float32Array.from(p), bb = bboxOf(pts), a = polyArea(pts), seed = hash(bb[0] * 3.1 + bb[1] * 7.7);
-    const H = Math.round(16 + Math.min(lv, 16) * 12 * (kind === 3 ? .9 : 1));
+    const H = Math.round(22 + Math.min(lv, 16) * 15 * (kind === 3 ? .9 : 1));
     let wall = WALLS[(seed * 997 | 0) % WALLS.length], roof = ROOFS[(seed * 131 | 0) % ROOFS.length], style = 'pitched';
     if (kind === 0 && seed < .22) { style = 'brick'; wall = '#9c4a33'; roof = '#8b8b86'; }
     if (kind === 1) { style = 'flat'; wall = ['#b9b6ad', '#c7b9a3', '#a9b2ad', '#bdb2a0', '#d2c8b4'][(seed * 50 | 0) % 5]; roof = '#77756f'; }
@@ -506,52 +506,163 @@ let shops = [], sights = [];
 const SIGHT_KINDS = new Set(['museum', 'attraction', 'artwork', 'theatre', 'library', 'townhall', 'station', 'stadium', 'park', 'square', 'arts_centre', 'gallery', 'water_park', 'place_of_worship']);
 const STATUES = /Rugova|Ismail Qemali|Nëna Terezë|Hasan Prishtina|Skënderbe|Isa Boletini|Zahir Pajaziti/i;
 const SKIP_SIGHT = /Përkujtimore|Pagjetur|Vrasj|Dëshmor|poginul|Varrez|1998|1999|Luft|KFOR|September|Demonstrat|Ushtar|Spomenik/i;
-const SHOP_COL = { food: '#b3261e', cafe: '#6b3e1f', bakery: '#c98a2b', bank: '#1f4f8a', pharmacy: '#1a8a4a', clothes: '#5a2a7a', shoes: '#5a2a7a', jewelry: '#a8842a', phone: '#d24a1a', market: '#2a6b3a', hair: '#b0467a', fuel: '#333', shop: '#3d4f6a' };
-function southEdgeAt(b, x) {
-  const p = b.pts, n = p.length / 2; let best = null;
+const SHOP_PAL = {
+  food: ['#7a3b1c', '#8a1f1f', '#4a2e1a'], cafe: ['#2d4a3e', '#3b2a22', '#1f3b5a', '#5a2a3a'], bakery: ['#c98a2b', '#b5651d', '#d9a441'], bank: ['#1f4f8a', '#0f5e6e', '#22346b'],
+  pharmacy: ['#1a8a4a', '#178a6a'], clothes: ['#5a2a7a', '#1b1b1b', '#7a2a4a'], shoes: ['#2a2a2a', '#6a3a1a'], jewelry: ['#111', '#2a1f0f'], phone: ['#d24a1a', '#1a5ad2', '#e8b10a'],
+  market: ['#2a6b3a', '#c8102e', '#1f5a8a'], hair: ['#b0467a', '#2a2a2a'], fuel: ['#1a5ad2', '#c8102e'], shop: ['#3d4f6a', '#5a4a3a', '#4a5a3a']
+};
+const SHOP_COL = {}; for (const k in SHOP_PAL) SHOP_COL[k] = SHOP_PAL[k][0];
+function edgesOf(b) {
+  const p = b.pts, n = p.length / 2, out = [];
   for (let i = 0; i < n; i++) {
-    const j = (i + 1) % n, ax = p[i * 2], ay = p[i * 2 + 1], bx = p[j * 2], by = p[j * 2 + 1];
-    const ex = bx - ax, ey = by - ay, L = Math.hypot(ex, ey) || 1; let ny = -ex / L; if (b.ccw) ny = -ny;
-    if (ny <= .3 || x < Math.min(ax, bx) + 6 || x > Math.max(ax, bx) - 6) continue;
-    const y = ay + (x - ax) / (ex || 1e-6) * ey; if (!best || y > best.y) best = { y, len: L };
+    const j = (i + 1) % n, ax = p[i * 2], ay = p[i * 2 + 1], bx = p[j * 2], by = p[j * 2 + 1], ex = bx - ax, ey = by - ay, L = Math.hypot(ex, ey) || 1;
+    let nx = ey / L, ny = -ex / L; if (b.ccw) { nx = -nx; ny = -ny; }
+    out.push({ ax, ay, bx, by, L, ux: ex / L, uy: ey / L, nx, ny });
   }
-  return best;
+  return out;
 }
 function loadShops(M) {
   shops = []; sights = [];
-  const taken = [];
   for (const [cat, x, y, name] of (M.shops || [])) {
-    if (taken.some(t => Math.abs(t.x - x) < 46 && Math.abs(t.y - y) < 46)) continue;
-    // nearest building whose outline is close
-    let bb = null, bd = 70;
+    if (shops.some(t => Math.abs(t.px - x) < 14 && Math.abs(t.py - y) < 14)) continue;
+    // the building it is actually in (or the closest outline)
+    let bb = null, bd = 1e9;
     const gx = clamp(x / BB | 0, 0, BGW - 1), gy = clamp(y / BB | 0, 0, BGH - 1);
-    for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) { const c = BGRID[clamp(gy + oy, 0, BGH - 1) * BGW + clamp(gx + ox, 0, BGW - 1)]; for (const i of c) { const b = buildings[i]; const d = Math.max(b.bb[0] - x, 0, x - b.bb[2]) + Math.max(b.bb[1] - y, 0, y - b.bb[3]); if (d < bd) { bd = d; bb = b; } } }
-    let sx = x, sy = y, wall = null;
-    if (bb) { sx = clamp(x, bb.bb[0] + 14, bb.bb[2] - 14); wall = southEdgeAt(bb, sx); if (wall) sy = wall.y; else sy = bb.bb[3]; }
-    const door = freeNear(sx, sy + 22, 12);
-    if (Math.hypot(door.x - sx, door.y - sy) > 90) continue;
-    const s = { cat, name, x: sx, y: sy, door, b: bb, seed: hash(x * 1.7 + y), visitedWave: -1 };
-    shops.push(s); taken.push(s); if (bb) (bb.shops = bb.shops || []).push(s);
+    for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) for (const i of BGRID[clamp(gy + oy, 0, BGH - 1) * BGW + clamp(gx + ox, 0, BGW - 1)]) {
+      const b = buildings[i]; if (b.bb[0] - 80 > x || b.bb[2] + 80 < x || b.bb[1] - 80 > y || b.bb[3] + 80 < y) continue;
+      let d; if (pip(b.pts, x, y)) d = -1; else { d = 1e9; for (const e of edgesOf(b)) d = Math.min(d, segDist(x, y, e.ax, e.ay, e.bx, e.by)); }
+      if (d < bd) { bd = d; bb = b; }
+    }
+    const s = { cat, name, px: x, py: y, seed: hash(x * 1.7 + y * .3), visitedWave: -1 };
+    s.col = SHOP_PAL[cat] ? SHOP_PAL[cat][(s.seed * 97 | 0) % SHOP_PAL[cat].length] : '#3d4f6a';
+    if (bb && bd < 60) {
+      // the wall nearest to its real position; storefront if that wall faces the street-view, rooftop sign if not
+      let best = null, be = 1e9; const E = edgesOf(bb);
+      for (const e of E) { const d = segDist(x, y, e.ax, e.ay, e.bx, e.by); if (d < be && e.L > 20) { be = d; best = e; } }
+      if (best && best.ny > .25) {
+        const t = clamp(((x - best.ax) * best.ux + (y - best.ay) * best.uy), 22, best.L - 22);
+        const fl = best.ux < 0 ? -1 : 1;   // always read left-to-right
+        s.wall = { ox: best.ax + best.ux * t, oy: best.ay + best.uy * t, ux: best.ux * fl, uy: best.uy * fl, w: clamp(best.L - 10, 44, 120) };
+        s.x = s.wall.ox; s.y = s.wall.oy;
+        s.door = freeNear(s.x + best.nx * 26, s.y + best.ny * 26, 12);
+      } else {
+        s.roof = { x: clamp(x, bb.bb[0] + 10, bb.bb[2] - 10), y: clamp(y, bb.bb[1] + 10, bb.bb[3] - 10), H: bb.H };
+        s.x = s.roof.x; s.y = s.roof.y;
+        const ex = best || E[0], tt = clamp(((x - ex.ax) * ex.ux + (y - ex.ay) * ex.uy), 0, ex.L);
+        s.door = freeNear(ex.ax + ex.ux * tt + ex.nx * 26, ex.ay + ex.uy * tt + ex.ny * 26, 12);
+      }
+      s.b = bb; (bb.shops = bb.shops || []).push(s);
+    } else {
+      // standalone kiosk / stall at its real spot
+      const sp = freeNear(x, y, 14); s.kiosk = true; s.x = sp.x; s.y = sp.y; s.door = { x: sp.x, y: sp.y + 24 };
+      stampFine(sp.x, sp.y - 6, 14, 1);
+    }
+    shops.push(s);
   }
   for (const [kind, x, y, name] of (M.sights || [])) {
     if (kind === 'historic' ? !STATUES.test(name) : !SIGHT_KINDS.has(kind)) continue;
     if (SKIP_SIGHT.test(name)) continue;
-    if (landmarks.some(L => Math.hypot(L.x - x, L.y - y) < 160)) continue;
-    if (sights.some(s => Math.hypot(s.x - x, s.y - y) < 160)) continue;
+    if (landmarks.some(L => Math.hypot(L.x - x, L.y - y) < 200)) continue;
+    if (sights.some(s => Math.hypot(s.x - x, s.y - y) < 200)) continue;
     sights.push({ kind, name, x, y });
   }
 }
-function drawShopFront(s) {
-  const b = s.b, col = SHOP_COL[s.cat] || '#3d4f6a';
-  ctx.font = `700 9px ${FB}`; const tw = Math.min(118, ctx.measureText(s.name).width + 10), y = s.y - 24;
-  // lit shop window under the sign
-  ctx.fillStyle = 'rgba(255,214,140,.85)'; ctx.fillRect(s.x - tw / 2 + 3, s.y - 13, tw - 6, 11);
-  ctx.fillStyle = 'rgba(0,0,0,.35)'; for (let k = s.x - tw / 2 + 10; k < s.x + tw / 2 - 4; k += 12) ctx.fillRect(k, s.y - 13, 1, 11);
-  if (['food', 'cafe', 'bakery'].includes(s.cat)) { for (let k = 0; k < tw; k += 8) { ctx.fillStyle = (k / 8) % 2 ? '#f1ece0' : col; ctx.beginPath(); ctx.moveTo(s.x - tw / 2 + k, y + 11); ctx.lineTo(s.x - tw / 2 + k + 8, y + 11); ctx.lineTo(s.x - tw / 2 + k + 9, y + 17); ctx.lineTo(s.x - tw / 2 + k - 1, y + 17); ctx.fill(); } }
-  ctx.fillStyle = col; ctx.fillRect(s.x - tw / 2, y, tw, 11); ctx.strokeStyle = 'rgba(0,0,0,.4)'; ctx.lineWidth = 1; ctx.strokeRect(s.x - tw / 2, y, tw, 11);
-  ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText(s.name, s.x, y + 8.5, tw - 6); ctx.textAlign = 'left';
+// ---------- storefronts: one detailed design per kind of shop ----------
+function shopIcon(cat, x, y, s) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.lineWidth = 1.4; ctx.strokeStyle = '#fff'; ctx.fillStyle = '#fff';
+  switch (cat) {
+    case 'cafe': ctx.beginPath(); ctx.moveTo(-4, -2); ctx.lineTo(4, -2); ctx.lineTo(3, 4); ctx.lineTo(-3, 4); ctx.closePath(); ctx.fill(); ctx.beginPath(); ctx.arc(5, 1, 2, -1.5, 1.5); ctx.stroke(); ctx.beginPath(); ctx.moveTo(-1, -4); ctx.quadraticCurveTo(1, -6, -1, -8); ctx.stroke(); break;
+    case 'food': ctx.beginPath(); ctx.moveTo(-4, -5); ctx.lineTo(-4, 5); ctx.moveTo(-6, -5); ctx.lineTo(-6, -1); ctx.lineTo(-2, -1); ctx.lineTo(-2, -5); ctx.moveTo(4, 5); ctx.lineTo(4, -5); ctx.quadraticCurveTo(7, -2, 4, 0); ctx.stroke(); break;
+    case 'bakery': ctx.beginPath(); ctx.ellipse(0, 0, 6, 3.5, 0, 0, TAU); ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.4)'; for (const k of [-3, 0, 3]) { ctx.beginPath(); ctx.moveTo(k - 1, -2); ctx.lineTo(k + 1, 2); ctx.stroke(); } break;
+    case 'bank': ctx.font = `700 11px ${FB}`; ctx.textAlign = 'center'; ctx.fillText('€', 0, 4); break;
+    case 'pharmacy': ctx.fillRect(-1.6, -5, 3.2, 10); ctx.fillRect(-5, -1.6, 10, 3.2); break;
+    case 'clothes': ctx.beginPath(); ctx.moveTo(0, -5); ctx.lineTo(0, -3); ctx.lineTo(-6, 2); ctx.lineTo(6, 2); ctx.lineTo(0, -3); ctx.stroke(); break;
+    case 'shoes': ctx.beginPath(); ctx.moveTo(-6, 2); ctx.lineTo(-6, -3); ctx.lineTo(-2, -3); ctx.lineTo(1, 0); ctx.lineTo(6, 0); ctx.lineTo(6, 2); ctx.closePath(); ctx.fill(); break;
+    case 'jewelry': ctx.beginPath(); ctx.moveTo(-5, -2); ctx.lineTo(-3, -5); ctx.lineTo(3, -5); ctx.lineTo(5, -2); ctx.lineTo(0, 5); ctx.closePath(); ctx.fillStyle = '#ffe27a'; ctx.fill(); break;
+    case 'phone': ctx.strokeRect(-3, -6, 6, 11); ctx.fillRect(-1, 3, 2, 1); break;
+    case 'market': ctx.beginPath(); ctx.moveTo(-6, -4); ctx.lineTo(-4, -4); ctx.lineTo(-2, 2); ctx.lineTo(5, 2); ctx.lineTo(6, -2); ctx.lineTo(-3, -2); ctx.stroke(); ctx.beginPath(); ctx.arc(-1, 4, 1, 0, TAU); ctx.arc(4, 4, 1, 0, TAU); ctx.fill(); break;
+    case 'hair': ctx.beginPath(); ctx.arc(-3, 3, 2, 0, TAU); ctx.arc(3, 3, 2, 0, TAU); ctx.stroke(); ctx.beginPath(); ctx.moveTo(-2, 1); ctx.lineTo(4, -6); ctx.moveTo(2, 1); ctx.lineTo(-4, -6); ctx.stroke(); break;
+    case 'fuel': ctx.fillRect(-4, -5, 6, 10); ctx.beginPath(); ctx.moveTo(2, -3); ctx.lineTo(5, -1); ctx.lineTo(5, 3); ctx.stroke(); break;
+    default: ctx.beginPath(); ctx.arc(0, 0, 4, 0, TAU); ctx.stroke();
+  }
+  ctx.restore();
 }
+function shopSign(s, w, y, h = 13) {
+  const f = (s.seed * 13 | 0) % 2 ? FB : FT;
+  ctx.fillStyle = s.col; ctx.fillRect(-w / 2, y, w, h); ctx.fillStyle = 'rgba(255,255,255,.12)'; ctx.fillRect(-w / 2, y, w, 2);
+  ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = 1; ctx.strokeRect(-w / 2, y, w, h);
+  shopIcon(s.cat, -w / 2 + 8, y + h / 2, .75);
+  ctx.font = f === FT ? `${h - 1}px ${FT}` : `700 ${h - 4}px ${FB}`; ctx.fillStyle = s.cat === 'jewelry' ? '#ffe27a' : '#fff'; ctx.textAlign = 'center';
+  ctx.fillText(s.name, 5, y + h - (f === FT ? 2 : 3.5), w - 20); ctx.textAlign = 'left';
+}
+function drawStorefront(s) {
+  const W0 = s.wall.w, c = s.cat, t = G.time, lit = 'rgba(255,214,140,.9)';
+  ctx.save(); ctx.translate(s.wall.ox, s.wall.oy); ctx.transform(s.wall.ux, s.wall.uy, 0, 1, 0, 0);
+  const hw = W0 / 2, H1 = 30;
+  // ground-floor facade
+  const fac = { food: '#5a3a24', cafe: '#2b2622', bakery: '#e8d2a0', bank: '#cfd8e4', pharmacy: '#f2f4f2', clothes: '#e9e4dc', shoes: '#ded6c8', jewelry: '#141414', phone: '#f2f2f2', market: '#e7e3d6', hair: '#f0e6ea', fuel: '#ddd', shop: '#d9d2c4' }[c] || '#d9d2c4';
+  ctx.fillStyle = fac; ctx.fillRect(-hw, -H1, W0, H1);
+  // windows and door
+  const dw = 10, wx0 = -hw + 4, wx1 = hw - 4;
+  ctx.fillStyle = c === 'jewelry' ? 'rgba(255,226,122,.35)' : lit; ctx.fillRect(wx0, -H1 + 6, (wx1 - wx0) / 2 - dw / 2 - 2, 20); ctx.fillRect(dw / 2 + 2, -H1 + 6, (wx1 - wx0) / 2 - dw / 2 - 2, 20);
+  ctx.fillStyle = 'rgba(30,40,50,.75)'; ctx.fillRect(-dw / 2, -H1 + 6, dw, 24); ctx.fillStyle = '#c9a24a'; ctx.fillRect(dw / 2 - 3, -12, 1.5, 3);
+  const L0 = wx0, R0 = dw / 2 + 2, ww = (wx1 - wx0) / 2 - dw / 2 - 2;
+  // what's in the window
+  for (const ox of [L0, R0]) {
+    if (c === 'bakery') { for (let k = 0; k < ww - 6; k += 7) { ctx.fillStyle = k % 14 ? '#c98a3b' : '#e0b060'; ctx.beginPath(); ctx.ellipse(ox + 5 + k, -9, 3.4, 2, 0, 0, TAU); ctx.fill(); } ctx.fillStyle = '#8a5a2b'; ctx.fillRect(ox + 1, -7, ww - 2, 1.5); }
+    else if (c === 'clothes' || c === 'shoes') { for (let k = 6; k < ww - 3; k += 10) { if (c === 'clothes') { ctx.fillStyle = '#eee'; ctx.beginPath(); ctx.arc(ox + k, -19, 2, 0, TAU); ctx.fill(); ctx.fillStyle = ['#c8102e', '#1f4fa0', '#222', '#e8b10a'][(k / 10 | 0) % 4]; ctx.fillRect(ox + k - 3, -17, 6, 8); ctx.fillStyle = '#333'; ctx.fillRect(ox + k - 2, -9, 1.5, 4); ctx.fillRect(ox + k + .5, -9, 1.5, 4); } else { ctx.fillStyle = ['#fff', '#c8102e', '#222'][(k / 10 | 0) % 3]; ctx.fillRect(ox + k - 3, -11, 7, 3); ctx.fillRect(ox + k - 3, -14, 3, 3); } } }
+    else if (c === 'jewelry') { for (let k = 4; k < ww - 2; k += 6) { const sp = Math.sin(t * 6 + k + s.seed * 9) > .7; ctx.fillStyle = sp ? '#fff' : '#ffd34a'; ctx.fillRect(ox + k, -13 - (k % 3), 2, 2); } }
+    else if (c === 'phone') { for (let k = 4; k < ww - 4; k += 7) { ctx.fillStyle = '#111'; ctx.fillRect(ox + k, -20, 5, 9); ctx.fillStyle = `hsl(${(t * 60 + k * 30) % 360},80%,60%)`; ctx.fillRect(ox + k + 1, -19, 3, 7); } }
+    else if (c === 'pharmacy') { ctx.fillStyle = '#fff'; for (let k = 3; k < ww - 3; k += 6) ctx.fillRect(ox + k, -12, 4, 6); }
+    else if (c === 'bank') { ctx.fillStyle = 'rgba(31,79,138,.5)'; ctx.fillRect(ox, -H1 + 6, ww, 20); }
+    else if (c === 'cafe' || c === 'food') { ctx.fillStyle = 'rgba(60,30,15,.5)'; for (let k = 4; k < ww - 3; k += 8) ctx.fillRect(ox + k, -12, 5, 6); }
+  }
+  // category features on the wall
+  if (c === 'bank') { ctx.fillStyle = '#2b2f36'; ctx.fillRect(hw - 12, -24, 9, 16); ctx.fillStyle = '#7fd3ff'; ctx.fillRect(hw - 11, -22, 7, 5); ctx.fillStyle = '#888'; ctx.fillRect(hw - 11, -15, 7, 4); }
+  if (c === 'hair') { ctx.fillStyle = '#fff'; ctx.fillRect(hw - 6, -28, 4, 20); ctx.save(); ctx.beginPath(); ctx.rect(hw - 6, -28, 4, 20); ctx.clip(); ctx.fillStyle = '#c8102e'; for (let k = -6; k < 24; k += 6) { const o = (t * 12 + k) % 24 - 4; ctx.beginPath(); ctx.moveTo(hw - 6, -28 + o); ctx.lineTo(hw - 2, -31 + o); ctx.lineTo(hw - 2, -29 + o); ctx.lineTo(hw - 6, -26 + o); ctx.fill(); } ctx.fillStyle = '#1f4fa0'; for (let k = -3; k < 24; k += 6) { const o = (t * 12 + k) % 24 - 4; ctx.fillRect(hw - 6, -28 + o, 4, 1.2); } ctx.restore(); }
+  if (c === 'food') { for (const lx of [-hw + 6, hw - 6]) { ctx.fillStyle = '#2a1a0f'; ctx.fillRect(lx - .5, -36, 1, 4); ctx.fillStyle = `rgba(255,180,80,${.8 + Math.sin(t * 5 + lx) * .2})`; ctx.beginPath(); ctx.arc(lx, -30, 3, 0, TAU); ctx.fill(); } }
+  // sign + awning / neon / cross
+  const signW = Math.min(W0 + 6, 130);
+  if (c === 'pharmacy') { const on = Math.floor(t * 2 + s.seed * 4) % 3 !== 0; ctx.fillStyle = on ? '#2bd46a' : '#1a7a3e'; ctx.fillRect(hw - 2, -48, 14, 4); ctx.fillRect(hw + 3, -53, 4, 14); }
+  if (c === 'fast_food' || (c === 'food' && s.seed > .6)) { ctx.shadowColor = '#ffcf4a'; ctx.shadowBlur = 8; }
+  shopSign(s, signW, -H1 - 14, c === 'market' ? 15 : 13);
+  ctx.shadowBlur = 0;
+  if (c === 'cafe' || c === 'bakery' || (c === 'food' && s.seed < .6)) {
+    const a1 = s.col, a2 = c === 'bakery' ? '#fff3d6' : '#f1ece0';
+    for (let k = -hw; k < hw; k += 7) { ctx.fillStyle = ((k + hw) / 7 | 0) % 2 ? a2 : a1; ctx.beginPath(); ctx.moveTo(k, -H1 + 1); ctx.lineTo(k + 7, -H1 + 1); ctx.lineTo(k + 8.5, -H1 + 9); ctx.lineTo(k - 1.5, -H1 + 9); ctx.fill(); }
+    ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(-hw - 1.5, -H1 + 9, W0 + 3, 1.5);
+  }
+  ctx.restore();
+}
+function drawRoofSign(s) {
+  const r = s.roof, y = r.y - r.H - 4;
+  ctx.save(); ctx.translate(r.x, y);
+  ctx.fillStyle = '#333'; ctx.fillRect(-12, -2, 2, 8); ctx.fillRect(10, -2, 2, 8);
+  ctx.font = `700 9px ${FB}`; const w = Math.min(100, ctx.measureText(s.name).width + 24);
+  shopSign(s, w, -14, 13);
+  ctx.restore();
+}
+function drawKiosk(s) {
+  const x = s.x, y = s.y; ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(x + 4, y + 2, 20, 7, 0, 0, TAU); ctx.fill();
+  ctx.fillStyle = shade(s.col, .7); ctx.fillRect(x - 16, y - 22, 32, 22); ctx.fillStyle = 'rgba(255,214,140,.9)'; ctx.fillRect(x - 12, y - 18, 24, 10);
+  ctx.fillStyle = s.col; ctx.beginPath(); ctx.moveTo(x - 20, y - 22); ctx.lineTo(x + 20, y - 22); ctx.lineTo(x + 16, y - 32); ctx.lineTo(x - 16, y - 32); ctx.fill();
+  ctx.save(); ctx.translate(x, y - 32); ctx.font = `700 9px ${FB}`; const w = Math.min(90, ctx.measureText(s.name).width + 24); shopSign(s, w, -15, 12); ctx.restore();
+}
+function drawShopFront(s) { if (s.wall) drawStorefront(s); else if (s.roof) drawRoofSign(s); }
 function drawTerrace(s) {
-  if (!['food', 'cafe', 'bakery'].includes(s.cat)) return;
-  for (let i = 0; i < 2; i++) { const x = s.door.x + (i ? 24 : -24), y = s.door.y + 10; ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(x + 3, y + 2, 12, 5, 0, 0, TAU); ctx.fill(); ctx.fillStyle = '#555'; ctx.fillRect(x - 1, y - 22, 2, 22); ctx.fillStyle = s.seed > .5 ? '#c8102e' : '#efe9dc'; ctx.beginPath(); ctx.ellipse(x, y - 24, 14, 7, 0, 0, TAU); ctx.fill(); }
+  if (s.kiosk) { drawKiosk(s); return; }
+  const c = s.cat;
+  if (c === 'market') { for (let i = 0; i < 3; i++) { const x = s.door.x - 22 + i * 22, y = s.door.y + 6; ctx.fillStyle = '#8a5a2b'; ctx.fillRect(x - 9, y - 8, 18, 10); for (let k = 0; k < 6; k++) { ctx.fillStyle = ['#e8382a', '#ffcf3a', '#5fae3a', '#ff8a2a'][(i + k) % 4]; ctx.beginPath(); ctx.arc(x - 6 + (k % 3) * 6, y - 9 + (k / 3 | 0) * 3, 2.6, 0, TAU); ctx.fill(); } } return; }
+  if (c === 'fuel') { const x = s.door.x, y = s.door.y + 20; ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.fillRect(x - 40, y - 6, 80, 14); for (const px of [-22, 22]) { ctx.fillStyle = '#ddd'; ctx.fillRect(x + px - 5, y - 20, 10, 20); ctx.fillStyle = s.col; ctx.fillRect(x + px - 5, y - 20, 10, 5); } ctx.fillStyle = '#555'; ctx.fillRect(x - 40, y - 46, 2, 46); ctx.fillRect(x + 38, y - 46, 2, 46); ctx.fillStyle = s.col; ctx.fillRect(x - 44, y - 54, 88, 9); ctx.fillStyle = '#fff'; ctx.fillRect(x - 44, y - 46, 88, 2); return; }
+  if (!s.wall || !['food', 'cafe', 'bakery'].includes(c)) return;
+  const n = c === 'food' ? 3 : 2;
+  for (let i = 0; i < n; i++) {
+    const x = s.door.x + (i - (n - 1) / 2) * 30, y = s.door.y + 12;
+    ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(x + 3, y + 2, 14, 5, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#444'; ctx.fillRect(x - 8, y - 4, 3, 5); ctx.fillRect(x + 6, y - 4, 3, 5);
+    ctx.fillStyle = '#ddd'; ctx.beginPath(); ctx.ellipse(x, y - 5, 7, 3, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#555'; ctx.fillRect(x - .7, y - 26, 1.4, 21);
+    ctx.fillStyle = (i + (s.seed * 10 | 0)) % 2 ? s.col : '#efe9dc'; ctx.beginPath(); ctx.moveTo(x - 16, y - 24); ctx.lineTo(x, y - 32); ctx.lineTo(x + 16, y - 24); ctx.closePath(); ctx.fill();
+  }
+  if (c === 'cafe') { const x = s.door.x + 22, y = s.door.y - 2; ctx.fillStyle = '#222'; ctx.beginPath(); ctx.moveTo(x - 5, y); ctx.lineTo(x, y - 14); ctx.lineTo(x + 5, y); ctx.fill(); ctx.fillStyle = '#eee'; ctx.fillRect(x - 2, y - 10, 4, 1); ctx.fillRect(x - 2.5, y - 7, 5, 1); }
 }

@@ -8,8 +8,8 @@ usage: tools/osm2map.py <osm-dir>
 """
 import math, json, sys, os, xml.etree.ElementTree as ET
 
-SCALE = 4.5  # pixels per metre — real layout, scaled up so streets fit the (oversized) characters
-ROAD_BOOST = 1.35  # roads drawn wider than life so they read clearly at game scale
+SCALE = 6.0  # pixels per metre — real layout, scaled up so streets and shops fit the (oversized) characters
+ROAD_BOOST = 1.25  # roads drawn wider than life so they read clearly at game scale
 
 MAPS = {
     'mitrovica': dict(osm='mitro.osm', name='Mitrovica', bbox=(42.8825, 20.8505, 42.8995, 20.8780),

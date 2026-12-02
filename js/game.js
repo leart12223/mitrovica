@@ -439,10 +439,10 @@ function updateWaves(dt) {
   // survive the clock: spawning speeds up and the crowd grows as the wave goes on
   const ws = G.ws, w = curWave(G.wave);
   ws.t += dt; const p = clamp(ws.t / ws.dur, 0, 1);
-  const cap = Math.round(lerp(w.maxAlive * .55, w.maxAlive * 1.25, p)), rate = w.rate * lerp(1.25, .5, p);
+  const cap = Math.min(75, Math.round(lerp(w.maxAlive * 1.0, w.maxAlive * 2.2, p))), rate = w.rate * lerp(.7, .28, p);
   ws.spawnT -= dt;
   if (ws.spawnT <= 0 && G.enemies.length < cap) {
-    const sp = ringSpawn(w), n = rint(1, G.wave + 2 + Math.floor(p * 2));
+    const sp = ringSpawn(w), n = rint(2, G.wave + 3 + Math.floor(p * 3));
     for (let i = 0; i < n; i++) spawnAt(sp, pickType(w, p));
     ws.spawnT = rate * rnd(.7, 1.3) * n;
   }
