@@ -1227,7 +1227,7 @@ function update(rdt) {
   G.comboT -= dt; if (G.comboT <= 0) G.combo = 0;
   G.barkT = (G.barkT || 0) - rdt; if (P.bubble) { P.bubble.t -= rdt; if (P.bubble.t <= 0) P.bubble = null; }
   if (G.boss && G.boss.bubble && !G.boss.bubble.spoken) { G.boss.bubble.spoken = true; speak(G.boss.bubble.text, G.boss.type === 'bodybuilder' ? 'BOSS' : 'BOSS_SQ', !(P.bubble)); }
-  if (playable || G.state === 'qte') { const z = zoneAt(P.x, P.y); if (z !== G.zone) { G.zone = z; G.zoneT = 0; } G.zoneT = (G.zoneT || 0) + rdt; }
+  if (playable || G.state === 'qte') { const z = zoneAt(P.x, P.y); if (!G.zone || !z || z.name !== G.zone.name) { G.zone = z; G.zoneT = 0; } G.zoneT = (G.zoneT || 0) + rdt; }
   if (playable && P.alive && P.hp < 30 && !G.lowSaid) { G.lowSaid = true; bark('low', true); } if (P.hp > 50) G.lowSaid = false;
   updateCamera(rdt);
 }
@@ -1241,8 +1241,8 @@ function shadow(x, y, rx, ry, a = .35) { ctx.fillStyle = `rgba(0,0,0,${a})`; ctx
 function shade(hex, f) { const n = parseInt(hex.slice(1), 16); let r = n >> 16, gg = (n >> 8) & 255, b = n & 255; r = clamp(Math.round(r * f), 0, 255); gg = clamp(Math.round(gg * f), 0, 255); b = clamp(Math.round(b * f), 0, 255); return `rgb(${r},${gg},${b})`; }
 
 // ---------- Albanian flag ----------
-function drawEagle(s) {
-  ctx.fillStyle = '#0d0d0d';
+function drawEagle(s, col = '#0d0d0d') {
+  ctx.fillStyle = col;
   ctx.beginPath(); ctx.ellipse(0, s * .05, s * .17, s * .42, 0, 0, TAU); ctx.fill();
   for (const d of [-1, 1]) {
     ctx.beginPath(); ctx.moveTo(d * s * .1, -s * .25); ctx.lineTo(d * s * .5, -s * .62); ctx.lineTo(d * s * .6, -s * .42); ctx.lineTo(d * s * .88, -s * .5); ctx.lineTo(d * s * .78, -s * .22); ctx.lineTo(d * s * .98, -s * .2); ctx.lineTo(d * s * .8, 0); ctx.lineTo(d * s * .92, s * .1); ctx.lineTo(d * s * .62, s * .22); ctx.lineTo(d * s * .15, s * .12); ctx.closePath(); ctx.fill();
@@ -1689,6 +1689,7 @@ function render() {
   // QTE world-space UI (reticle, laser, timing ring)
   ctx.setTransform(DPR * z, 0, 0, DPR * z, DPR * (W / 2 - cx * z), DPR * (H / 2 - cy * z));
   if (G.qte) drawQTEWorld();
+  if (typeof drawDevWorld === 'function') drawDevWorld();
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   if (G.flash > 0) { ctx.fillStyle = `rgba(${G.flashCol},${Math.min(1, G.flash)})`; ctx.fillRect(0, 0, W, H); }
   drawHUD();

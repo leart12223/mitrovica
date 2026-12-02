@@ -82,6 +82,17 @@ Each file in `music/` plays at one point in the game. Replace a file with your o
 | Pause / mute / voices | P or Esc / M / V | II |
 | Music volume / music on-off | − and + / N | |
 
+## Interface
+Quiet, ornamental HUD inspired by Hollow Knight, with Albanian details: health is a row of white plis caps (10 HP each), the killstreak vessel holds the double-headed eagle and fills red as your streak climbs, killstreaks are kilim diamonds, and every rule line has a red-and-bone diamond at its centre. Walking into a named place shows its title across the screen.
+
+## Dev mode
+Press **`** (backquote) or open with `?dev`. A panel lists every action; click it, or hold **Shift** and press the key:
+- **N** skip wave, **B** go to boss, **O** boss to 1 HP, **C** finish chapter, **K** kill every zombie
+- **Y** spawn the selected enemy type at the cursor, **U** cycle the type
+- **G** god mode, **H** full health, **L** +500 Lek, **J** every killstreak, **T** teleport to cursor, **R** reveal all discoveries, **X** unlock every chapter
+- **Shift+1–4** jump to a chapter, **Shift+5** Wedding Night, **Shift+6** Endless
+- **[** and **]** halve or double game speed, **I** stats overlay (fps, zombies, particles, tiles), **F** collision and pathing view
+
 ## Dev flags
 - `?mode=story&ch=0..3`, `?mode=wedding`, `?mode=endless`: jump straight in.
 - `?start=w2` / `boss` / `qte`: start at a stage in story mode.
