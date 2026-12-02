@@ -86,7 +86,10 @@ Each file in `music/` plays at one point in the game. Replace a file with your o
 Quiet, ornamental HUD inspired by Hollow Knight, with Albanian details: health is a row of white plis caps (10 HP each), the killstreak vessel holds the double-headed eagle and fills red as your streak climbs, killstreaks are kilim diamonds, and every rule line has a red-and-bone diamond at its centre. Walking into a named place shows its title across the screen.
 
 ## Dev mode
-Press **`** (backquote) or open with `?dev`. A panel lists every action; click it, or hold **Shift** and press the key:
+Press **`** (backquote) or open with `?dev`. A panel lists every action; click it, or hold **Shift** and press the key.
+
+**On a phone:** on the main menu, tap the red eagle above the title five times quickly. A green **DEV** button then appears at the top of the screen in game; tap it to open or close the panel and tap any row. "At cursor" actions happen just ahead of Flamur. The setting is remembered; turn it off from the bottom row of the panel, or tap the eagle five times again.
+
 - **N** skip wave, **B** go to boss, **O** boss to 1 HP, **C** finish chapter, **K** kill every zombie
 - **Y** spawn the selected enemy type at the cursor, **U** cycle the type
 - **G** god mode, **H** full health, **L** +500 Lek, **J** every killstreak, **T** teleport to cursor, **R** reveal all discoveries, **X** unlock every chapter

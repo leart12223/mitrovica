@@ -266,6 +266,7 @@ function drawMenu() {
     const lines = ['muzika · aranzhime origjinale në stilin e valleve tradicionale', 'harta · © OpenStreetMap contributors (ODbL)', 'mitrovica · obiliq · bregu i diellit · prishtina', 'personazhet janë të trilluar · adem jashari shfaqet me respekt'];
     lines.forEach((l, i) => uiText(l, W / 2, H * .46 + i * 30, small ? 15 : 19, UI.dim, 'center', FS, 500));
   }
+  if (DEV.on) uiText('DEV MODE ON' + (isTouch ? ' · open it with the DEV button in game' : ' · ` in game'), 12, H - 12, 12, '#9dff7a', 'left', 'monospace', 700);
   const L = menuLayout();
   L.forEach((it, i) => {
     const sel = i === m.i, y = it.y;
@@ -333,59 +334,90 @@ function drawShop() {
 }
 
 // =====================================================================
-//  DEV MODE  (` to open, or ?dev)
+//  DEV MODE  (` to open, or ?dev; on a phone tap the eagle on the menu 5 times)
 // =====================================================================
-const DEV = { on: QS.has('dev'), open: QS.has('dev'), stats: QS.has('dev'), speed: 1, spawnI: 0, overlay: false, fpsT: 0, fps: 60, frames: 0 };
+const DEV = { on: QS.has('dev') || !!store('dev'), open: QS.has('dev'), stats: QS.has('dev'), speed: 1, spawnI: 0, overlay: false, fpsT: 0, fps: 60, frames: 0, taps: 0, tapT: 0, btn: null };
 const DEV_TYPES = Object.keys(ETYPES);
+// where "at cursor" actions land: the mouse on desktop, just ahead of Flamur on touch
+function devPoint() { if (!isTouch) return screenToWorld(mouse.x, mouse.y); return { x: P.x + Math.cos(P.face) * 160, y: P.y + Math.sin(P.face) * 160 }; }
 function devActions() {
-  const st = G.state, inRun = ['play', 'break', 'boss', 'bossIntro', 'qte', 'bossDead'].includes(st);
-  return [
+  const st = G.state, at = isTouch ? 'ahead' : 'at cursor';
+  const rows = [
     ['N', 'skip wave', () => { if (st === 'play' && G.ws) G.ws.t = G.ws.dur; else if (st === 'break') G.breakT = 0; }],
     ['B', 'go to boss', () => { if (G.mode && G.mode !== 'endless') { G.enemies.forEach(e => e.dead = true); G.wave = waveTotal() - 1; startBossIntro(); } else if (G.mode === 'endless') { G.wave = Math.ceil((G.wave + 1) / 5) * 5 - 1; startBossIntro(); } }],
     ['O', 'boss to 1 hp', () => { if (G.boss && st === 'boss') { G.boss.inv = false; G.boss.hidden = false; G.boss.hp = 1; } }],
     ['C', 'finish chapter', () => { if (G.mode) chapterComplete(); }],
     ['K', 'kill all zombies', () => { for (const e of G.enemies) killEnemy(e, 'boom'); }],
-    ['Y', 'spawn ' + DEV_TYPES[DEV.spawnI] + ' at cursor', () => { const w = screenToWorld(mouse.x, mouse.y); for (let i = 0; i < 3; i++) resolve(spawnEnemy(DEV_TYPES[DEV.spawnI], w.x + rnd(-30, 30), w.y + rnd(-30, 30))); }],
+    ['Y', 'spawn 3 ' + DEV_TYPES[DEV.spawnI] + ' ' + at, () => { const w = devPoint(); for (let i = 0; i < 3; i++) resolve(spawnEnemy(DEV_TYPES[DEV.spawnI], w.x + rnd(-30, 30), w.y + rnd(-30, 30))); }],
     ['U', 'next spawn type', () => { DEV.spawnI = (DEV.spawnI + 1) % DEV_TYPES.length; }],
     ['G', 'god mode: ' + (G.god ? 'on' : 'off'), () => { G.god = !G.god; }],
     ['H', 'full health', () => { P.hp = P.max; P.alive = true; }],
     ['L', '+500 lek', () => { G.lek = (G.lek || 0) + 500; }],
     ['J', 'all killstreaks', () => { G.charges = { k: 2, f: 2, d: 2, b: 2, a: 1 }; }],
-    ['T', 'teleport to cursor', () => { const w = screenToWorld(mouse.x, mouse.y), sp = freeNear(w.x, w.y, P.r); P.x = sp.x; P.y = sp.y; }],
+    ['T', 'teleport ' + (isTouch ? 'ahead' : 'to cursor'), () => { const w = devPoint(), sp = freeNear(w.x, w.y, P.r); P.x = sp.x; P.y = sp.y; }],
     ['R', 'reveal all discoveries', () => { if (G.found) { for (const L of landmarks) G.found.add(L.name); for (const s of sights) G.found.add(s.name); } }],
-    ['[ ]', 'game speed ' + DEV.speed + 'x', () => { }],
+    ['[ ]', 'game speed ' + DEV.speed + 'x' + (isTouch ? '  (tap to change)' : ''), () => { DEV.speed = DEV.speed >= 4 ? .25 : DEV.speed * 2; }],
     ['I', 'stats overlay: ' + (DEV.stats ? 'on' : 'off'), () => { DEV.stats = !DEV.stats; }],
     ['F', 'collision / pathing view: ' + (DEV.overlay ? 'on' : 'off'), () => { DEV.overlay = !DEV.overlay; }],
-    ['X', 'unlock all chapters', () => { store('unlocked', CHAPTERS.length); }],
-    ['1–4', 'jump to chapter (shift)', () => { }],
-    ['5 6', 'wedding / endless (shift)', () => { }]
+    ['X', 'unlock all chapters', () => { store('unlocked', CHAPTERS.length); }]
   ];
+  // jump row: six buttons side by side
+  rows.push(['1–6', null, null, [['I', () => startMode('story', 0)], ['II', () => startMode('story', 1)], ['III', () => startMode('story', 2)], ['IV', () => startMode('story', 3)], ['DASMA', () => startMode('wedding')], ['ENDL', () => startMode('endless')]]]);
+  if (isTouch) rows.push(['', 'turn dev mode off', () => { DEV.on = false; DEV.open = false; store('dev', false); }]);
+  return rows;
 }
 function devKey(code) { return { N: 'KeyN', B: 'KeyB', O: 'KeyO', C: 'KeyC', K: 'KeyK', Y: 'KeyY', U: 'KeyU', G: 'KeyG', H: 'KeyH', L: 'KeyL', J: 'KeyJ', T: 'KeyT', R: 'KeyR', I: 'KeyI', F: 'KeyF', X: 'KeyX' }[code]; }
-// runs before the game sees input: while the panel is open, its keys belong to dev mode
+const inBox = (p, r) => p && p.x > r.x && p.x < r.x + r.w && p.y > r.y && p.y < r.y + r.h;
+// the eagle on the menu: tap or click it five times in a row to unlock dev mode
+function devLogoBox() { const small = W < 640, s = small ? 30 : 52, y = H * .16 + s; return { x: W / 2 - s * 3, y: y - s * 1.9, w: s * 6, h: s * 2.4 }; }
+// runs before the game sees input: while the panel is open, its keys and taps belong to dev mode
 function devInput() {
   if (kp.Backquote) { DEV.on = true; DEV.open = !DEV.open; delete kp.Backquote; }
+  const tap = tp.any && G.lastTap ? G.lastTap : mouse.lp ? { x: mouse.x, y: mouse.y } : null;
+  DEV.tapT -= 1 / 60;
+  if (G.state === 'menu' && tap && inBox(tap, devLogoBox())) {
+    DEV.taps = DEV.tapT > 0 ? DEV.taps + 1 : 1; DEV.tapT = 1.2;
+    if (DEV.taps >= 5) { DEV.taps = 0; DEV.on = !DEV.on; DEV.open = false; store('dev', DEV.on); sfx(DEV.on ? 'ready' : 'click'); }
+    tp.any = false; mouse.lp = false; return;
+  }
+  // the DEV button (touch) opens and closes the panel
+  if (DEV.on && DEV.btn && tap && inBox(tap, DEV.btn)) { DEV.open = !DEV.open; sfx('click'); swallowTouch(); return; }
   if (!DEV.open) return;
   const shift = keys.ShiftLeft || keys.ShiftRight;
   delete kp.ShiftLeft; delete kp.ShiftRight; // shift is the dev modifier while the panel is open, not a dodge
-  for (const [k, , fn] of devActions()) { const code = devKey(k); if (code && kp[code] && shift) { fn(); delete kp[code]; sfx('click'); } }
+  for (const [k, , fn] of devActions()) { const code = devKey(k); if (code && fn && kp[code] && shift) { fn(); delete kp[code]; sfx('click'); } }
   if (shift) for (let i = 1; i <= 6; i++) if (kp['Digit' + i]) { delete kp['Digit' + i]; i <= 4 ? startMode('story', i - 1) : startMode(i === 5 ? 'wedding' : 'endless'); }
-  if (!DEV.on) return;
   if (kp.BracketLeft) DEV.speed = Math.max(.25, DEV.speed / 2); if (kp.BracketRight) DEV.speed = Math.min(4, DEV.speed * 2);
-  // clicks on the panel
-  if (mouse.lp && DEV.rows) for (const r of DEV.rows) if (mouse.x > r.x && mouse.x < r.x + r.w && mouse.y > r.y && mouse.y < r.y + r.h) { r.fn(); mouse.lp = false; sfx('click'); }
-  if (tp.any && G.lastTap && DEV.rows) for (const r of DEV.rows) if (G.lastTap.x > r.x && G.lastTap.x < r.x + r.w && G.lastTap.y > r.y && G.lastTap.y < r.y + r.h) { r.fn(); tp.any = false; }
+  // clicks and taps on the panel
+  if (tap && DEV.rows) for (const r of DEV.rows) if (inBox(tap, r)) { r.fn(); sfx('click'); tp.any = false; mouse.lp = false; break; }
+  // on a phone the open panel takes every touch, so you can't swing or walk by accident
+  if (isTouch) swallowTouch();
 }
+function swallowTouch() { for (const k in tp) delete tp[k]; for (const k in tstate) tstate[k] = false; stick.id = null; }
 function drawDev() {
   DEV.frames++; const now = performance.now(); if (now - DEV.fpsT > 500) { DEV.fps = Math.round(DEV.frames * 1000 / (now - DEV.fpsT)); DEV.fpsT = now; DEV.frames = 0; }
-  if (DEV.stats) { const s = `${DEV.fps} fps · ${G.enemies.length} zombies · ${G.parts.length} parts · ${tiles.size} tiles · ${decals.length} decals · ${Math.round(P.x)},${Math.round(P.y)} · ${G.state}${G.ws ? ' · ' + G.ws.t.toFixed(0) + '/' + G.ws.dur + 's' : ''} · x${DEV.speed}`; ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(0, H - 18, W, 18); uiText(s, 8, H - 5, 12, '#9dff7a', 'left', 'monospace', 400); }
-  if (DEV.on && isTouch) { ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(8, H - 44, 44, 22); uiText('DEV', 30, H - 28, 11, '#9dff7a', 'center', 'monospace', 700); }
+  if (DEV.stats) { const s = `${DEV.fps} fps · ${G.enemies.length} zombies · ${G.parts.length} parts · ${tiles.size} tiles · ${decals.length} decals · ${Math.round(P.x)},${Math.round(P.y)} · ${G.state}${G.ws ? ' · ' + G.ws.t.toFixed(0) + '/' + G.ws.dur + 's' : ''} · x${DEV.speed}`; ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(0, H - 18, W, 18); uiText(s, 8, H - 5, isTouch ? 10 : 12, '#9dff7a', 'left', 'monospace', 400); }
+  DEV.btn = null;
+  if (DEV.on && isTouch) { const b = DEV.btn = { x: W - 128, y: 12, w: 58, h: 36 }; ctx.fillStyle = DEV.open ? 'rgba(61,255,122,.3)' : 'rgba(0,0,0,.55)'; ctx.fillRect(b.x, b.y, b.w, b.h); ctx.strokeStyle = '#3dff7a'; ctx.strokeRect(b.x + .5, b.y + .5, b.w - 1, b.h - 1); uiText('DEV', b.x + b.w / 2, b.y + 23, 13, '#9dff7a', 'center', 'monospace', 700); }
   if (!DEV.open) { DEV.rows = null; return; }
-  const acts = devActions(), w = 290, rh = 20, x = W - w - 14, y = 70, h = acts.length * rh + 40;
-  ctx.fillStyle = 'rgba(4,8,6,.9)'; ctx.fillRect(x, y, w, h); ctx.strokeStyle = '#3dff7a'; ctx.lineWidth = 1; ctx.strokeRect(x + .5, y + .5, w - 1, h - 1);
-  uiText('DEV MODE  ·  shift + key  ·  ` close', x + 10, y + 18, 12, '#9dff7a', 'left', 'monospace', 700);
+  const acts = devActions(), w = Math.min(320, W - 16), rh = isTouch ? Math.max(22, Math.min(31, (H - 110) / acts.length)) : 20, fs = isTouch ? (rh < 27 ? 12 : 14) : 12, x = W - w - 8, y = isTouch ? 56 : 70, h = acts.length * rh + 40;
+  ctx.fillStyle = 'rgba(4,8,6,.93)'; ctx.fillRect(x, y, w, h); ctx.strokeStyle = '#3dff7a'; ctx.lineWidth = 1; ctx.strokeRect(x + .5, y + .5, w - 1, h - 1);
+  uiText(isTouch ? 'DEV MODE  ·  tap a row  ·  DEV closes' : 'DEV MODE  ·  click or shift + key  ·  ` close', x + 10, y + 18, isTouch ? 12 : 12, '#9dff7a', 'left', 'monospace', 700);
   DEV.rows = [];
-  acts.forEach(([k, label, fn], i) => { const ry = y + 28 + i * rh; DEV.rows.push({ x, y: ry, w, h: rh, fn }); if (mouse.y > ry && mouse.y < ry + rh && mouse.x > x) { ctx.fillStyle = 'rgba(61,255,122,.12)'; ctx.fillRect(x + 1, ry, w - 2, rh); } uiText(k, x + 12, ry + 14, 12, '#ffe08a', 'left', 'monospace', 700); uiText(label, x + 58, ry + 14, 12, '#d9ffe0', 'left', 'monospace', 400); });
+  acts.forEach(([k, label, fn, multi], i) => {
+    const ry = y + 28 + i * rh;
+    ctx.strokeStyle = 'rgba(61,255,122,.12)'; ctx.beginPath(); ctx.moveTo(x + 6, ry + rh); ctx.lineTo(x + w - 6, ry + rh); ctx.stroke();
+    if (!isTouch) uiText(k, x + 12, ry + rh * .7, fs, '#ffe08a', 'left', 'monospace', 700);
+    const lx = x + (isTouch ? 12 : 58);
+    if (multi) {
+      const bw = (x + w - 8 - lx) / multi.length;
+      multi.forEach(([lab, f], j) => { const bx = lx + j * bw; DEV.rows.push({ x: bx, y: ry, w: bw - 4, h: rh - 2, fn: f }); ctx.strokeStyle = 'rgba(61,255,122,.5)'; ctx.strokeRect(bx + .5, ry + 3.5, bw - 5, rh - 7); uiText(lab, bx + bw / 2 - 2, ry + rh * .68, fs - 2, '#d9ffe0', 'center', 'monospace', 700); });
+      return;
+    }
+    DEV.rows.push({ x, y: ry, w, h: rh, fn });
+    if (!isTouch && mouse.y > ry && mouse.y < ry + rh && mouse.x > x) { ctx.fillStyle = 'rgba(61,255,122,.12)'; ctx.fillRect(x + 1, ry, w - 2, rh); }
+    uiText(label, lx, ry + rh * .68, fs, '#d9ffe0', 'left', 'monospace', 400);
+  });
 }
 function drawDevWorld() {
   if (!DEV.overlay) return;
