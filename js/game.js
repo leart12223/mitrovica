@@ -1609,7 +1609,7 @@ function drawPickups() {
 function drawLighting() {
   const lw = lightCv.width, lh = lightCv.height, s = lw / W;
   const kd = typeof kedsDark === 'function' ? kedsDark() : 0; // KEDS power cut
-  let dark = .6 + .32 * kd;
+  let dark = (MAP.theme.day ? .1 : .6) + .32 * kd;
   if (G.state === 'title') dark = .5;
   if (G.qte && (G.qte.step === 'boom')) dark = .45;
   lctx.globalCompositeOperation = 'source-over'; lctx.clearRect(0, 0, lw, lh);
@@ -1631,7 +1631,7 @@ function drawLighting() {
   // warm lamp halos
   ctx.setTransform(DPR * cam.z, 0, 0, DPR * cam.z, DPR * (W / 2 - cam.x * cam.z), DPR * (H / 2 - cam.y * cam.z));
   ctx.globalCompositeOperation = 'lighter';
-  const hs = haloSprite(); if (kd < .5) for (const l of lamps) { const x = l.x + 11, y = l.y - 66; if (Math.abs(x - cam.x) > W / cam.z || Math.abs(y - cam.y) > H / cam.z) continue; ctx.drawImage(hs, x - 26, y - 26, 52, 52); }
+  const hs = haloSprite(); if (kd < .5 && !MAP.theme.day) for (const l of lamps) { const x = l.x + 11, y = l.y - 66; if (Math.abs(x - cam.x) > W / cam.z || Math.abs(y - cam.y) > H / cam.z) continue; ctx.drawImage(hs, x - 26, y - 26, 52, 52); }
   ctx.globalCompositeOperation = 'source-over';
 }
 

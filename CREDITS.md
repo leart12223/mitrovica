@@ -14,3 +14,6 @@ The instruments (lodra/tupan, def, çifteli and zurle) are synthesized.
 
 ## Map data
 Map data © OpenStreetMap contributors, available under the Open Database License (ODbL) — https://www.openstreetmap.org/copyright
+
+## Road trip
+The Mitrovica–Shëngjin route comes from OSRM (router.project-osrm.org) on OpenStreetMap data; the tunnel, toll booth, lakes, rivers, bridges and coast come from OpenStreetMap. © OpenStreetMap contributors, ODbL.

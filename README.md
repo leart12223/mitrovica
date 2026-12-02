@@ -1,6 +1,6 @@
 # Mitrovice Massacre
 
-A top-down zombie brawler across real places in Kosovo: Mitrovica, Obiliq, Bregu i Diellit and Prishtina.
+A top-down zombie brawler across real places in Kosovo: Mitrovica, Obiliq, Bregu i Diellit, Prishtina, the road to the coast, and Shëngjin.
 
 Open `index.html` in a desktop or mobile browser. There's no build step: the maps, scripts and music sit next to it in `maps/`, `js/` and `music/`.
 
@@ -24,6 +24,9 @@ Open `index.html` in a desktop or mobile browser. There's no build step: the map
 - **Discoveries.** Landmarks and sights (statues, museums, theatres, squares, parks, stations) show as **?** on the minimap. Finding one gives Lek and a quiet one-line note. War memorials are deliberately left out of this.
 - **Supply drops.** Every wave, a diaspora parcel parachutes somewhere on the map, shown on the minimap and by an arrow. It holds Lek or a killstreak.
 
+## Buildings
+Every building has its own look (`js/buildings.js`). Where OpenStreetMap says what a building is, its levels, colour, roof shape or material, that is used; otherwise the type comes from the footprint and what's around it. Small footprints are family houses with tiled hip or gable roofs, metal roofs, or bare red brick with concrete slabs and rebar sticking out for the next floor. Long slabs are socialist or newer apartment blocks with glassed-in balconies, AC units and dishes. Buildings on main roads get shops on the ground floor. There are also glass and panel offices, corrugated sheds on industrial land, public buildings, unfinished concrete frames, ruins, and hotels in Shëngjin. Colours and details come from each building's own seed, and flat roofs carry water tanks, solar heaters, stair boxes and antennas.
+
 ## Waves
 Every wave is a countdown. Survive until the clock hits zero and the rest of the wave collapses. Zombies keep coming the whole time, faster and in bigger numbers as the clock runs down, and heavier types show up more often near the end. Each wave lasts longer than the one before:
 - **Story:** 45 s, 65 s, 85 s, then 105 s.
@@ -36,6 +39,14 @@ Every wave is a countdown. Survive until the clock hits zero and the rest of the
   - **II. Oxhaqet (Obiliq):** boss is Babarokka, the bogeyman of the Kosova A chimneys. He grabs you into his sack (mash to escape), throws burning coal, steps through shadows and fills the air with black smog.
   - **III. Gushti (Bregu i Diellit):** boss is Tribi, a diaspora dad from London who grew up at Banesat e Bardha. He breaks into buildings and comes out of the one next to you, throws Lidl bags, steals your killstreaks, calls his cousins, then gets in his UK-plated BMW.
   - **IV. Skënderbeu (Prishtina):** the Skanderbeg statue on the square comes alive. First he charges on horseback, then fights with sword combos and the Besa shockwave, then summons ghost Arbër soldiers.
+  - **V. Shëngjini (road trip + Shëngjin):** a day at the sea with the family. First you drive the family Golf from Mitrovica to Shëngjin on the real road (below), then fight three waves on the beach and the Lungomare: sunburnt tourists, swimmers walking out of the sea and the corn seller throwing hot corn. Baba, Nana and Motra sit under their umbrella, comment, and Nana throws you a burek when you're hurt. Boss: the Pronari i Shezlongave, who owns every sunbed on the beach. He charges you ten euros (in Lek), throws beach umbrellas, jumps on you with a sunbed and calls his staff.
+
+## The road trip
+The road is the real one, from OSRM routing and OpenStreetMap (`maps/route.js`, built by `tools/route2js.py`): N-2 out of Mitrovica, R-102 through Skënderaj and Drenas, the R7 Ibrahim Rugova motorway past Suharekë and Prizren, the Vërmicë–Morinë border, the A1 Rruga e Kombit past Kukës with Lake Fierza and the Drin, the A1 toll booth (5 €), the 5.5 km Thirrë tunnel at Kalimash, then down through Rrëshen, Milot and Lezhë and along the SH32 to Shëngjin. Every curve is where it really is and the towns are at their real kilometres; the 241 km take about four minutes.
+- **A / D** steer, **W / S** faster or slower, **Space** horn (touch: the stick and **BORI**).
+- Overtake slow cars and trucks, mind oncoming traffic on two-lane roads, cows on Kosovo roads, potholes, and speed cameras (80 on normal roads, 130 / 110 on motorways: Baba warned you). Zombies wander onto the road and in the tunnel.
+- You queue and get checked at the border while zombies come out of the queue, and pay the toll. The family talks the whole way.
+- If the car breaks down you start again from the last town you passed.
 - **Dasma (Wedding Night):** protect the tupan and çifteli band at a Mitrovica wedding for five waves. Every ~30 seconds the uncles start a Valle e Madhe that tramples zombies. If the band dies, the music stops and the wedding is over.
 - **Pallati i Rinisë (Endless):** endless waves around Pallati i Rinisë dhe Sporteve in Prishtina, with a boss every fifth wave. Your best wave is saved.
 
@@ -100,7 +111,8 @@ Press **`** (backquote) or open with `?dev`. A panel lists every action; click i
 - **N** skip wave, **B** go to boss, **O** boss to 1 HP, **C** finish chapter, **K** kill every zombie
 - **Y** spawn the selected enemy type at the cursor, **U** cycle the type
 - **G** god mode, **H** full health, **L** +500 Lek, **J** every killstreak, **T** teleport to cursor, **R** reveal all discoveries, **X** unlock every chapter
-- **Shift+1–4** jump to a chapter, **Shift+5** Wedding Night, **Shift+6** Endless
+- **Shift+1–4** jump to a chapter, **Shift+5** Wedding Night, **Shift+6** Endless; the panel's jump row also has chapter **V**
+- On the road trip: **N** skip to Shëngjin, and a row to jump 30 km ahead
 - **P** drink a Peja, **V** start Korriku, **E** KEDS power cut
 - **[** and **]** halve or double game speed, **I** stats overlay (fps, zombies, particles, tiles), **F** collision and pathing view
 
@@ -111,5 +123,6 @@ Press **`** (backquote) or open with `?dev`. A panel lists every action; click i
 - `?god`: no damage.
 - `?streaks`: start with every killstreak.
 - `?map=obiliq`: change the title-screen map.
+- `?mode=story&ch=4&km=140`: start the road trip at a given kilometre.
 
 All characters are fictional, apart from the historical and national figures: Isa Boletini (statue), Skanderbeg and Adem Jashari, who appears as an ally, with respect. Map data © OpenStreetMap contributors (ODbL).

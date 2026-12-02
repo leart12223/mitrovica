@@ -165,7 +165,7 @@ function startKeds() {
   noise(.5, { type: 'bandpass', f: 2200, q: 4, vol: .3 }); tone(220, 1.1, { type: 'sawtooth', f2: 28, vol: .16, lp: 900 }); tone(110, 1.3, { f2: 20, vol: .2, at: .1 });
   banner('KEDS', 'keds e ka qi instalimin e rrymës', 3);
   say('FLAMUR', 'KEDS e ka qi instalimin e rrymës!', 2.6, 'KEDS has wrecked the power again!');
-  say('FLAMUR', 'Gjithë Mitrovica n\'terr... edhe zombitë po m\'shohin ma mirë se unë.', 3, 'All of Mitrovica in the dark... even the zombies can see better than me.');
+  say('FLAMUR', 'Gjithë ' + MAP.name.split(' —')[0] + ' n\'terr... edhe zombitë po m\'shohin ma mirë se unë.', 3, 'All of ' + MAP.name.split(' —')[0] + ' in the dark... even the zombies can see better than me.');
   for (const e of G.enemies) if (!e.kedsBoost) { e.kedsBoost = true; e.spd *= 1.18; }
 }
 function updateKeds(dt) {
@@ -220,7 +220,7 @@ function updateChaosSchedule() {
     if (!G.chaosDone && G.ws.t >= G.chaosRoll) {
       G.chaosDone = true;
       if (G.wave >= 1 && Math.random() < .55) {
-        const opts = ['korriku', 'keds'].filter(k => k !== G.chaosLast);
+        const opts = (MAP.theme.day ? ['korriku'] : ['korriku', 'keds']).filter(k => k !== G.chaosLast || MAP.theme.day);
         const k = pick(opts); G.chaosLast = k; k === 'korriku' ? startKorriku() : startKeds();
       }
     }

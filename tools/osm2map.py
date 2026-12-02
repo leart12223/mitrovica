@@ -6,7 +6,7 @@ Map data (c) OpenStreetMap contributors, ODbL.
 
 usage: tools/osm2map.py <osm-dir>
 """
-import math, json, sys, os, xml.etree.ElementTree as ET
+import re, math, json, sys, os, xml.etree.ElementTree as ET
 
 SCALE = 6.0  # pixels per metre — real layout, scaled up so streets and shops fit the (oversized) characters
 ROAD_BOOST = 1.25  # roads drawn wider than life so they read clearly at game scale
@@ -32,6 +32,11 @@ MAPS = {
         landmarks=[('Pallati i Rinisë dhe Sporteve', 42.66104, 21.15724, 'label'), ('NEWBORN', 42.66075, 21.15841, 'newborn'),
                    ('Heroinat', 42.66036, 21.15884, 'label'), ('Skënderbeu', 42.66378, 21.16370, 'skanderbeg'),
                    ('Sheshi Nëna Terezë', 42.66238, 21.16316, 'square'), ('Katedralja Shën Nënë Tereza', 42.65628, 21.15933, 'label')]),
+    'shengjin': dict(osm='shengjin.osm', name='Shëngjin', bbox=(41.7960, 19.5800, 41.8170, 19.6135), coast=True,
+        anchors={'start': (41.81010, 19.59600), 'boss': (41.80300, 19.59980), 'family': (41.80620, 19.59780)},
+        landmarks=[('Shëtitorja Wilson', 41.80847, 19.59697, 'label'), ('Plazhi i Shëngjinit', 41.80250, 19.59950, 'label'),
+                   ('Porti i Shëngjinit', 41.81344, 19.58681, 'label'), ('Kisha Katolike', 41.80996, 19.59929, 'label'),
+                   ('Liqeni i Kënallës', 41.80233, 19.61183, 'label'), ('Fari', 41.81053, 19.58304, 'label')]),
 }
 
 def parse(path):
@@ -64,6 +69,55 @@ def simplify_ring(ring, eps):
     a = simplify(pts[:k + 1], eps); b = simplify(pts[k:] + [pts[0]], eps)
     return a[:-1] + b[:-1]
 
+def sea_polygon(ways, nodes, P, W, H):
+    """OSM coastlines are lines with the sea on their right. Chain them, then close the
+    polygon around the outside of the map on the sea side."""
+    segs = [list(nd) for nd, t in ways.values() if t.get('natural') == 'coastline']
+    chains = []
+    while segs:
+        c = segs.pop(0); changed = True
+        while changed:
+            changed = False
+            for i, s in enumerate(segs):
+                if s[0] == c[-1]: c += s[1:]
+                elif s[-1] == c[0]: c = s[:-1] + c
+                else: continue
+                segs.pop(i); changed = True; break
+        chains.append(c)
+    c = max(chains, key=len)
+    pts = [P(nodes[i][0], nodes[i][1]) for i in c if i in nodes]
+    pts = simplify(pts, .5 * SCALE)
+    m = 4000; box = [(-m, -m), (W + m, -m), (W + m, H + m), (-m, H + m)]   # clockwise on screen
+    def per(p):   # position of a point projected onto the box outline, 0..4
+        x, y = p; d = [abs(y + m), abs(x - W - m), abs(y - H - m), abs(x + m)]; k = d.index(min(d))
+        return k + [ (x + m) / (W + 2 * m), (y + m) / (H + 2 * m), (W + m - x) / (W + 2 * m), (H + m - y) / (H + 2 * m)][k]
+    def close(direction):
+        a, b = per(pts[-1]), per(pts[0]); out = list(pts)
+        if direction > 0:
+            c = math.floor(a) + 1
+            while (c - a) % 4 < (b - a) % 4: out.append(box[c % 4]); c += 1
+        else:
+            c = math.ceil(a) - 1
+            while (a - c) % 4 < (a - b) % 4: out.append(box[c % 4]); c -= 1
+        return out
+    # extend both ends straight out past the map so the closure never cuts through land
+    def ext(p, q):
+        dx, dy = p[0] - q[0], p[1] - q[1]; L = math.hypot(dx, dy) or 1
+        return (p[0] + dx / L * m * 1.5, p[1] + dy / L * m * 1.5)
+    pts = [ext(pts[0], pts[1])] + pts + [ext(pts[-1], pts[-2])]
+    mid = len(pts) // 2; (x1, y1), (x2, y2) = pts[mid], pts[mid + 1]; L = math.hypot(x2 - x1, y2 - y1) or 1
+    test = ((x1 + x2) / 2 - (y2 - y1) / L * 30, (y1 + y2) / 2 + (x2 - x1) / L * 30)   # just to the right of the coast
+    def inside(poly, x, y):
+        c = False
+        for i in range(len(poly)):
+            (xi, yi), (xj, yj) = poly[i], poly[i - 1]
+            if (yi > y) != (yj > y) and x < (xj - xi) * (y - yi) / (yj - yi) + xi: c = not c
+        return c
+    for d in (1, -1):
+        poly = close(d)
+        if inside(poly, *test): return poly
+    return close(1)
+
 def join_rings(segs):
     """Join way segments (lists of node ids) into closed rings."""
     segs = [list(s) for s in segs if len(s) > 1]; rings = []
@@ -87,6 +141,7 @@ LAND = {  # landuse/leisure/natural -> code (drawn in this order)
     'forest': 4, 'wood': 4, 'scrub': 5, 'heath': 5, 'orchard': 6, 'cemetery': 7, 'grave_yard': 7,
     'residential': 8, 'commercial': 9, 'retail': 9, 'industrial': 10, 'railway': 10, 'construction': 11, 'landfill': 11, 'brownfield': 11,
     'parking': 12, 'pitch': 13, 'stadium': 14, 'playground': 15, 'sports_centre': 14, 'military': 10, 'water_park': 16, 'square': 17,
+    'beach': 18, 'sand': 18, 'wetland': 19, 'marina': 12,
 }
 ROADW = {  # highway class -> (code, width metres)
     'motorway': (1, 14), 'trunk': (1, 13), 'primary': (1, 12), 'secondary': (2, 10), 'tertiary': (3, 9),
@@ -161,6 +216,7 @@ def build(osmdir, mid, cfg):
         if code: out['land'].append([code, flat(pts)])
         if t.get('man_made') in ('cooling_tower',) or (t.get('man_made') == 'chimney'):
             c = cen(pts); out['pois'].append(['chimney' if t.get('man_made') == 'chimney' else 'cooling', round(c[0]), round(c[1]), float((t.get('height') or '120').split()[0]), ''])
+    if cfg.get('coast'): out['water'].insert(0, [2, flat(sea_polygon(ways, nodes, P, W, H))])
     out['land'].sort(key=lambda l: l[0])
     # lines: roads, rivers, rail
     for nd, t in ways.values():
@@ -219,6 +275,7 @@ def build(osmdir, mid, cfg):
         elif t.get('place') == 'square': kind = 'square'
         elif t.get('shop') == 'mall' or t.get('building') in ('commercial', 'retail', 'office', 'public', 'civic') and len(nm) > 4: kind = 'building'
         if not kind: return
+        if t.get('amenity') == 'prison' or re.search(r'prison|deportation|asylum', nm, re.I): return
         if any(abs(s[1] - x) < 90 and abs(s[2] - y) < 90 for s in sights): return
         sights.append([kind, round(x), round(y), nm[:40]])
     for i, (la, lo, t) in nodes.items(): addsight(t, *P(la, lo))

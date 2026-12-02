@@ -870,7 +870,7 @@ function endlessSaveBest() { const b = store('endless') || { wave: 0, score: 0 }
 function menuItems() {
   const m = G.menu;
   if (m.list === 'main') return [
-    { label: 'HISTORIA', sub: 'STORY — 4 CHAPTERS', go: () => { m.list = 'story'; m.i = 0; } },
+    { label: 'HISTORIA', sub: 'STORY — ' + CHAPTERS.length + ' CHAPTERS', go: () => { m.list = 'story'; m.i = 0; } },
     { label: 'DASMA', sub: 'WEDDING NIGHT — KEEP THE BAND PLAYING', go: () => startMode('wedding') },
     { label: 'PALLATI I RINISË', sub: 'ENDLESS — HOW LONG CAN YOU LAST?' + (store('endless') ? '  BEST: WAVE ' + store('endless').wave : ''), go: () => startMode('endless') },
     { label: 'KREDITË', sub: 'CREDITS', go: () => { m.list = 'credits'; m.i = 0; } }];

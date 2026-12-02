@@ -16,9 +16,10 @@ let minimapCv = null, START = { x: 0, y: 0 };
 // map theme per place
 const THEMES = {
   mitrovica: { grass: '#3a4a2c', flags: true }, obiliq: { grass: '#47502f', flags: true, smog: .12 },
-  bregu: { grass: '#3d4c2f', flags: true }, pallati: { grass: '#3b4a30', flags: true }
+  bregu: { grass: '#3d4c2f', flags: true }, pallati: { grass: '#3b4a30', flags: true },
+  shengjin: { grass: '#7a7c56', flags: true, coast: true, day: true }
 };
-const LANDC = { 1: '#5f6a3a', 2: '#4b6a36', 3: '#41663a', 4: '#2c4a26', 5: '#4b5a32', 6: '#4f6c3a', 7: '#56604a', 8: '#525846', 9: '#68625a', 10: '#5e5a55', 11: '#6d5d44', 12: '#55565a', 13: '#3f7a32', 14: '#5d6c4c', 15: '#7a6a4c', 16: '#9fd3e6', 17: '#8b8273' };
+const LANDC = { 1: '#5f6a3a', 2: '#4b6a36', 3: '#41663a', 4: '#2c4a26', 5: '#4b5a32', 6: '#4f6c3a', 7: '#56604a', 8: '#525846', 9: '#68625a', 10: '#5e5a55', 11: '#6d5d44', 12: '#55565a', 13: '#3f7a32', 14: '#5d6c4c', 15: '#7a6a4c', 16: '#9fd3e6', 17: '#8b8273', 18: '#e3d2a0', 19: '#5f7050' };
 const WALLS = ['#d9c9a8', '#e3b98f', '#cfd3c4', '#e8dcc0', '#c9a27a', '#efe3cc', '#d8a58a', '#bfc7b2', '#e6d6b8'];
 const ROOFS = ['#a8432c', '#b5502f', '#9a3b28', '#8f4a35', '#a64b30', '#b04a2a'];
 
@@ -36,7 +37,7 @@ function loadMap(id) {
   const R = mulberry(id.length * 977 + 13);
   // ---- features
   landF = M.land.map(([c, p]) => ({ c, p, bb: bboxOf(p) }));
-  waterF = M.water.map(([pool, p]) => ({ pool, p, bb: bboxOf(p) }));
+  waterF = M.water.map(([k, p]) => ({ pool: k === 1, sea: k === 2, p, bb: bboxOf(p) }));
   riversF = M.rivers.map(([w, p, name]) => { const b = bboxOf(p); return { w, p, name, bb: [b[0] - w, b[1] - w, b[2] + w, b[3] + w] }; });
   roadsF = M.roads.map(([c, w, br, p, name]) => { const b = bboxOf(p); return { c, w, br, p, name, bb: [b[0] - w, b[1] - w, b[2] + w, b[3] + w] }; });
   railF = M.rail.map(p => { const b = bboxOf(p); return { p, bb: [b[0] - 10, b[1] - 10, b[2] + 10, b[3] + 10] }; });
@@ -241,7 +242,11 @@ function renderTile(c, ox, oy) {
   for (const r of riversF) if (ov(r.bb, ox, oy, 30) && r.w >= 12) { c.strokeStyle = '#5c513b'; c.lineWidth = r.w + 26; linePath(c, r.p, ox, oy); c.stroke(); }
   for (const w of waterF) if (ov(w.bb, ox, oy, 20) && !w.pool) { c.strokeStyle = '#5c513b'; c.lineWidth = 18; polyPath(c, w.p, ox, oy); c.stroke(); }
   for (const r of riversF) if (ov(r.bb, ox, oy, 10)) { c.strokeStyle = r.w >= 12 ? '#2a566e' : '#33627a'; c.lineWidth = r.w; linePath(c, r.p, ox, oy); c.stroke(); }
-  for (const w of waterF) if (ov(w.bb, ox, oy)) { c.fillStyle = w.pool ? '#43bfe3' : '#2a566e'; polyPath(c, w.p, ox, oy); c.fill(); if (w.pool) { c.strokeStyle = '#eef2f2'; c.lineWidth = 6; c.stroke(); } }
+  for (const w of waterF) if (ov(w.bb, ox, oy)) {
+    c.fillStyle = w.pool ? '#43bfe3' : w.sea ? '#2b7fa3' : '#2a566e'; polyPath(c, w.p, ox, oy); c.fill();
+    if (w.pool) { c.strokeStyle = '#eef2f2'; c.lineWidth = 6; c.stroke(); }
+    if (w.sea) { c.save(); polyPath(c, w.p, ox, oy); c.clip(); c.strokeStyle = 'rgba(120,200,215,.55)'; c.lineWidth = 90; c.stroke(); c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = 14; c.stroke(); c.restore(); }
+  }
   // railways
   for (const r of railF) if (ov(r.bb, ox, oy)) { c.strokeStyle = '#5b5148'; c.lineWidth = 12; linePath(c, r.p, ox, oy); c.stroke(); c.strokeStyle = '#8f8a85'; c.lineWidth = 2; c.setLineDash([3, 7]); c.lineWidth = 10; c.stroke(); c.setLineDash([]); c.strokeStyle = '#3b3b3e'; c.lineWidth = 2; c.stroke(); }
   // roads: sidewalks, asphalt, markings (bridges after water so they sit on top)
