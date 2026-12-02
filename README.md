@@ -21,7 +21,7 @@ Open `index.html` in a desktop or mobile browser. There's no build step: the map
   | Barber | +max health |
   | Petrol station | the pilot's radio (carpet bomb) |
 - **Lek (money).** Zombies drop coins. Real banks and ATMs pay out once per wave if you walk up to them. Lek and upgrades carry over between story chapters.
-- **Discoveries.** Landmarks and sights (statues, museums, theatres, squares, parks, stations) show as **?** on the minimap. Finding one gives Lek and a short real fact. War memorials are deliberately left out of this.
+- **Discoveries.** Landmarks and sights (statues, museums, theatres, squares, parks, stations) show as **?** on the minimap. Finding one gives Lek and a quiet one-line note. War memorials are deliberately left out of this.
 - **Supply drops.** Every wave, a diaspora parcel parachutes somewhere on the map, shown on the minimap and by an arrow. It holds Lek or a killstreak.
 
 ## Waves
@@ -83,7 +83,7 @@ Each file in `music/` plays at one point in the game. Replace a file with your o
 | Music volume / music on-off | − and + / N | |
 
 ## Interface
-Quiet, ornamental HUD inspired by Hollow Knight, with Albanian details: health is a row of white plis caps (10 HP each), the killstreak vessel holds the double-headed eagle and fills red as your streak climbs, killstreaks are kilim diamonds, and every rule line has a red-and-bone diamond at its centre. Walking into a named place shows its title across the screen.
+Quiet, ornamental HUD inspired by Hollow Knight, with Albanian details: health is a row of white plis caps (10 HP each), the killstreak vessel holds the double-headed eagle and fills red as your streak climbs, killstreaks are kilim diamonds, and every rule line has a red-and-bone diamond at its centre.
 
 ## Dev mode
 Press **`** (backquote) or open with `?dev`. A panel lists every action; click it, or hold **Shift** and press the key.

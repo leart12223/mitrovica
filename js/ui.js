@@ -172,9 +172,10 @@ function hudTips(small) {
     else { ctx.globalAlpha = a; const y = small ? 214 : 132; uiText(G.tip.title.replace('NEW: ', '').toLowerCase() + '  —  ' + G.tip.sub.toLowerCase().split(' — ')[0].split('. ')[0], W / 2, y, small ? 13 : 15, '#ff8a9a', 'center', FS, 700, 0, 5); ctx.globalAlpha = 1; }
   }
   if (G.disc) {
-    const d = G.disc; d.t += 1 / 60; const a = clamp(Math.min(d.t * 3, (6 - d.t) * 2), 0, 1);
+    // a discovery is one quiet line under the clock, not a card
+    const d = G.disc; d.t += 1 / 60; const a = clamp(Math.min(d.t * 3, (2.5 - d.t) * 2), 0, 1);
     if (a <= 0 && d.t > 1) G.disc = null;
-    else { ctx.globalAlpha = a; const w = Math.min(520, W - 30), h = d.lore ? 96 : 70, x = W / 2 - w / 2, y = small ? 250 : H * .62; panel(x, y, w, h, .82); uiText('ZBULUAR · ' + d.kind.toUpperCase(), W / 2, y + 22, 10, UI.gold, 'center', FD, 700, 4); uiText(d.name, W / 2, y + 48, small ? 18 : 22, UI.bone, 'center', FD, 700, 1); if (d.lore) wrapText(d.lore, W / 2, y + 74, w - 40, 15, UI.dim, `italic 500 15px ${FS}`); ctx.globalAlpha = 1; }
+    else { ctx.globalAlpha = a; uiText('◆  ' + d.name.toLowerCase(), W / 2, small ? 236 : 154, small ? 13 : 15, UI.gold, 'center', FS, 700, 0, 5); ctx.globalAlpha = 1; }
   }
   if (G.nearShop && !G.shopOpen) uiText((isTouch ? 'hyr · ' : 'E  ·  hyr  ·  ') + G.nearShop.name, W / 2, H / 2 + 64, 18, UI.bone, 'center', FS, 700, 0, 6);
   if (playableState() && G.band) { const w = Math.min(320, W - 40), y = H - (isTouch ? 330 : 110); uiText('BANDA', W / 2, y - 8, 11, UI.gold, 'center', FD, 700, 4); ctx.fillStyle = 'rgba(6,7,10,.8)'; ctx.fillRect(W / 2 - w / 2, y, w, 6); ctx.fillStyle = G.band.hp < G.band.max * .3 ? UI.red : UI.gold; ctx.fillRect(W / 2 - w / 2 + 1, y + 1, (w - 2) * clamp(G.band.hp / G.band.max, 0, 1), 4); if (G.valle > 0) uiText('valle e madhe · ' + G.valle.toFixed(1), W / 2, y + 24, 15, UI.gold, 'center', FS, 700); }
@@ -218,7 +219,7 @@ function drawHUD() {
   // vignette always: a soft dark frame like an old lantern
   const vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .42, W / 2, H / 2, Math.max(W, H) * .75); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, P.hp < 30 && P.alive ? `rgba(90,0,12,${.55 + Math.sin(G.time * 6) * .1})` : 'rgba(0,0,0,.5)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
   if (playable || G.state === 'dead') {
-    hudPlayer(small); hudTop(small); hudBoss(small); hudCombo(small); drawMinimap(small); hudArea(); hudTips(small);
+    hudPlayer(small); hudTop(small); hudBoss(small); hudCombo(small); drawMinimap(small); hudTips(small);
   }
   hudBanner(small); hudSub(small);
   if (G.state === 'bossIntro') uiText(isTouch ? 'prek për të vazhduar' : 'kliko · enter', W - 24, H - 18, 14, UI.faint, 'right', FS, 500);
