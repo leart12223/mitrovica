@@ -8,7 +8,8 @@ usage: tools/osm2map.py <osm-dir>
 """
 import math, json, sys, os, xml.etree.ElementTree as ET
 
-SCALE = 3.0  # pixels per metre — the world is real size, characters are obviously oversized
+SCALE = 4.5  # pixels per metre — real layout, scaled up so streets fit the (oversized) characters
+ROAD_BOOST = 1.35  # roads drawn wider than life so they read clearly at game scale
 
 MAPS = {
     'mitrovica': dict(osm='mitro.osm', name='Mitrovica', bbox=(42.8825, 20.8505, 42.8995, 20.8780),
@@ -162,7 +163,7 @@ def build(osmdir, mid, cfg):
         if hw in ROADW and t.get('area') != 'yes':
             code, wm = ROADW[hw]
             br = 1 if t.get('bridge') in ('yes', 'viaduct') else 0
-            out['roads'].append([code, round(wm * SCALE), br, flat(pts), t.get('name', '')])
+            out['roads'].append([code, round(wm * SCALE * (ROAD_BOOST if code <= 6 else 1.15)), br, flat(pts), t.get('name', '')])
         ww = t.get('waterway')
         if ww in ('river', 'stream', 'canal', 'ditch', 'drain'):
             wm = {'river': 30, 'canal': 6, 'stream': 4, 'ditch': 2.5, 'drain': 2}[ww]

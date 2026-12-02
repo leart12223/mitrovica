@@ -45,7 +45,7 @@ function loadMap(id) {
   for (const [kind, lv, fl, p, name] of M.bld) {
     if (p.length < 6) continue;
     const pts = Float32Array.from(p), bb = bboxOf(pts), a = polyArea(pts), seed = hash(bb[0] * 3.1 + bb[1] * 7.7);
-    const H = Math.round(12 + Math.min(lv, 16) * 9 * (kind === 3 ? .9 : 1));
+    const H = Math.round(16 + Math.min(lv, 16) * 12 * (kind === 3 ? .9 : 1));
     let wall = WALLS[(seed * 997 | 0) % WALLS.length], roof = ROOFS[(seed * 131 | 0) % ROOFS.length], style = 'pitched';
     if (kind === 0 && seed < .22) { style = 'brick'; wall = '#9c4a33'; roof = '#8b8b86'; }
     if (kind === 1) { style = 'flat'; wall = ['#b9b6ad', '#c7b9a3', '#a9b2ad', '#bdb2a0', '#d2c8b4'][(seed * 50 | 0) % 5]; roof = '#77756f'; }
@@ -77,7 +77,7 @@ function loadMap(id) {
   trees = [];
   for (const [x, y] of M.trees) trees.push({ x, y, s: .8 + R() * .5, hue: R() });
   for (const L of landF) {
-    const dens = { 3: 1 / 9000, 4: 1 / 2600, 5: 1 / 9000, 6: 1 / 5000, 7: 1 / 9000 }[L.c]; if (!dens) continue;
+    const dens = { 3: 1 / 20000, 4: 1 / 5800, 5: 1 / 20000, 6: 1 / 11000, 7: 1 / 20000 }[L.c]; if (!dens) continue;
     const [a, b, c, d] = L.bb, n = Math.min(400, (c - a) * (d - b) * dens | 0);
     for (let i = 0; i < n; i++) { const x = a + R() * (c - a), y = b + R() * (d - b); if (pip(L.p, x, y)) trees.push({ x, y, s: .8 + R() * .5, hue: R() }); }
   }
@@ -88,7 +88,7 @@ function loadMap(id) {
     const p = r.p; let acc = 60, side = 1;
     for (let i = 0; i < p.length - 2; i += 2) {
       const dx = p[i + 2] - p[i], dy = p[i + 3] - p[i + 1], L = Math.hypot(dx, dy) || 1;
-      while (acc < L) { const t = acc / L, nx = -dy / L, ny = dx / L, off = r.w / 2 + 14; lamps.push({ x: p[i] + dx * t + nx * off * side, y: p[i + 1] + dy * t + ny * off * side }); side = -side; acc += 210; }
+      while (acc < L) { const t = acc / L, nx = -dy / L, ny = dx / L, off = r.w / 2 + 14; lamps.push({ x: p[i] + dx * t + nx * off * side, y: p[i + 1] + dy * t + ny * off * side }); side = -side; acc += 300; }
       acc -= L;
     }
   }

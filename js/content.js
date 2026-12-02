@@ -961,7 +961,7 @@ drawTitle = function () {
   txt('MITROVICA • OBILIQ • BREGU I DIELLIT • PRISHTINA', W / 2, H * .34 + big * 1.3, small ? 13 : 20, '#ddd', 'center', FT, 3);
   const a = .5 + Math.sin(G.time * 4) * .5;
   ctx.globalAlpha = .4 + a * .6; txt(isTouch ? 'TAP TO START' : 'CLICK OR PRESS ANY KEY', W / 2, H * .72, small ? 24 : 32, '#ffe08a', 'center', FT, 4); ctx.globalAlpha = 1;
-  const ctl = isTouch || small ? ['LEFT STICK move • SLASH combo • HEAVY hold to charge', 'ROLL dodge • 1–5 killstreaks'] : ['WASD move   •   MOUSE aim   •   LMB slash combo (fire with a gun)   •   RMB hold heavy attack   •   SPACE / SHIFT roll', '1 Kalashnikov   •   2 FMJ   •   3 Diaspora Strike   •   4 Carpet bomb   •   5 Legjenda   •   Q swap   •   P pause   •   M mute   •   V voices'];
+  const ctl = isTouch || small ? ['LEFT STICK move • SLASH combo • HEAVY hold to charge', 'ROLL dodge • 1–5 killstreaks'] : ['WASD move   •   MOUSE aim   •   LMB slash combo (fire with a gun)   •   RMB hold heavy attack   •   SPACE / SHIFT roll', '1 Kalashnikov  •  2 FMJ  •  3 Diaspora Strike  •  4 Carpet bomb  •  5 Legjenda  •  Q swap  •  P pause  •  M mute  •  − / + music volume  •  N music on/off  •  V voices'];
   ctl.forEach((l, i) => txt(l, W / 2, H * .82 + i * 22, small ? 12 : 14, '#bbb', 'center', FB, 3));
   txt('Music: Albanian folk, public domain (Brooklyn Arts Council, 1994). Maps © OpenStreetMap contributors.', W / 2, H - 16, 11, '#777', 'center', FB);
 };

@@ -101,7 +101,8 @@ function sfx(n, v = 1) {
 // Each file is a seamless loop; modes crossfade between them.
 const TRACKS = { menu: 'music/menu.mp3', story: 'music/story.mp3', wave1: 'music/wave1.mp3', wave2: 'music/wave2.mp3', horde: 'music/horde.mp3', boss: 'music/boss.mp3', finalboss: 'music/finalboss.mp3', wedding: 'music/wedding.mp3', endless: 'music/endless.mp3', victory: 'music/victory.mp3' };
 const MODE_TRACK = { title: 'menu', story: 'story', wave: 'wave1', wave2: 'wave2', w3: 'horde', boss: 'boss', finalboss: 'finalboss', wedding: 'wedding', endless: 'endless', fest: 'victory' };
-const MUS = { want: null, el: {}, vol: {}, unlocked: false, level: .6 };
+const MUS = { want: null, el: {}, vol: {}, unlocked: false, level: .2 };
+try { const v = JSON.parse(localStorage.getItem('mm_musicvol')); if (typeof v === 'number') MUS.level = v; } catch (e) { }
 function music(mode) { MUS.want = mode ? (MODE_TRACK[mode] || mode) : null; }
 function musicUpdate(dt = .016) {
   if (!MUS.unlocked) return;
@@ -109,7 +110,7 @@ function musicUpdate(dt = .016) {
     let el = MUS.el[name];
     if (!el) { if (name !== MUS.want) continue; el = MUS.el[name] = new Audio(TRACKS[name]); el.loop = true; el.preload = 'auto'; el.volume = 0; MUS.vol[name] = 0; }
     const target = name === MUS.want && !muted ? MUS.level : 0;
-    const v = MUS.vol[name] = clamp(MUS.vol[name] + Math.sign(target - MUS.vol[name]) * dt * .7, 0, MUS.level);
+    const v = MUS.vol[name] = Math.abs(target - MUS.vol[name]) < dt * .5 ? target : clamp(MUS.vol[name] + Math.sign(target - MUS.vol[name]) * dt * .5, 0, 1);
     try { el.volume = v; } catch (e) { }
     if (target > 0 && el.paused) el.play().catch(() => { });
     if (v <= 0 && target === 0 && !el.paused) el.pause();
@@ -182,6 +183,11 @@ function buildInput() {
   inp.anyP = Object.keys(kp).length > 0 || mouse.lp || !!tp.any;
   inp.skipP = !!(kp.Enter || kp.Space || mouse.lp || tp.any);
   if (kp.KeyM) { muted = !muted; if (master) master.gain.value = muted ? 0 : .7; if (muted && VOICE.ok) speechSynthesis.cancel(); }
+  if (kp.Minus || kp.NumpadSubtract || kp.Equal || kp.NumpadAdd || kp.KeyN) {
+    if (kp.KeyN) MUS.level = MUS.level > 0 ? 0 : .2; else MUS.level = clamp(Math.round((MUS.level + (kp.Minus || kp.NumpadSubtract ? -.05 : .05)) * 100) / 100, 0, 1);
+    try { localStorage.setItem('mm_musicvol', JSON.stringify(MUS.level)); } catch (e) { }
+    if (G) G.volT = { t: 1.6 };
+  }
   if (kp.KeyV) { VOICE.on = !VOICE.on; if (!VOICE.on && VOICE.ok) speechSynthesis.cancel(); }
   if (!isTouch) { const w = screenToWorld(mouse.x, mouse.y); inp.ax = w.x; inp.ay = w.y; }
   else {
@@ -1767,6 +1773,7 @@ function drawHUD() {
   }
   if (G.state === 'victory') drawVictory();
   if (G.paused) { ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(0, 0, W, H); txt('PAUSED', W / 2, H / 2, 72, '#fff', 'center', FT, 6); txt((isTouch ? 'TAP' : 'CLICK') + ' TO RESUME  •  M TO MUTE', W / 2, H / 2 + 36, 18, '#ccc', 'center', FT); }
+  if (G.volT && (G.volT.t -= 1 / 60) > 0) { ctx.fillStyle = 'rgba(0,0,0,.6)'; rrect(W / 2 - 110, H / 2 - 24, 220, 48, 8); ctx.fill(); txt('MUSIC ' + Math.round(MUS.level * 100) + '%', W / 2, H / 2 + 8, 24, '#ffe08a', 'center', FT); }
   if (isTouch && (playable || G.state === 'qte')) drawTouch();
 }
 function drawStreaks(small) {

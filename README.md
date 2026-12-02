@@ -24,7 +24,7 @@ Open `index.html` in a desktop or mobile browser. There's no build step: the map
 Walkers, runners, riot brutes, spitters, bloaters, zombie taxis, influencers (they buff everything they film), municipal road workers (their cones slow you down), waiters throwing hot macchiato, shepherds and their flock, Tribi's cousins, coal-dust walkers from Kosova A, and Skanderbeg's ghost soldiers.
 
 ## Real maps
-`tools/osm2map.py` converts OpenStreetMap extracts into `maps/*.js`: every building, road, bridge, river, park and landuse area at 3 px per metre.
+`tools/osm2map.py` converts OpenStreetMap extracts into `maps/*.js`: every building, road, bridge, river, park and landuse area at 4.5 px per metre, with roads drawn 35% wider than life so they read at game scale.
 - **Landmarks:** Ura e Ibrit, Isa Boletini, the Bajram Pasha / Isa Beg mosque, the Miners' Monument, Aqua Park Mitrovica, Stadiumi Olimpik Adem Jashari, the Kosova A chimneys and cooling towers, Banesat e Bardha, Pallati i Rinisë, NEWBORN, Heroinat and the Skanderbeg statue.
 - **Rivers:** they're real water, so the Ibër can only be crossed on its bridges.
 
@@ -33,6 +33,15 @@ To regenerate a map, download an extract from the OSM API (`https://api.openstre
 ## Voices and music
 - **Voices:** Flamur speaks Gheg Albanian, with English subtitles, using the browser's text-to-speech (V toggles voices).
 - **Music:** real Albanian folk music, recorded live in 1994 by the Brooklyn Arts Council and released into the public domain. See `CREDITS.md`.
+
+## Using your own music
+Each file in `music/` plays at one point in the game. Replace a file with your own MP3 (keep the file name) and the game plays yours instead:
+- `menu.mp3` and `story.mp3`: menu and story scenes
+- `wave1.mp3`, `wave2.mp3` and `horde.mp3`: waves 1, 2 and the last wave
+- `boss.mp3` and `finalboss.mp3`: bosses and Skanderbeg
+- `wedding.mp3`: Wedding Night
+- `endless.mp3`: Endless
+- `victory.mp3`: victory screens
 
 ## Controls
 | | Desktop | Touch |
@@ -45,6 +54,7 @@ To regenerate a map, download an extract from the OSM API (`https://api.openstre
 | Killstreaks | 1–5 | 1–5 buttons |
 | Swap sickle ↔ rifle | Q | SWAP |
 | Pause / mute / voices | P or Esc / M / V | II |
+| Music volume / music on-off | − and + / N | |
 
 ## Dev flags
 - `?mode=story&ch=0..3`, `?mode=wedding`, `?mode=endless`: jump straight in.
