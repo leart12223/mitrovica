@@ -39,6 +39,13 @@ Every wave is a countdown. Survive until the clock hits zero and the rest of the
 - **Dasma (Wedding Night):** protect the tupan and çifteli band at a Mitrovica wedding for five waves. Every ~30 seconds the uncles start a Valle e Madhe that tramples zombies. If the band dies, the music stops and the wedding is over.
 - **Pallati i Rinisë (Endless):** endless waves around Pallati i Rinisë dhe Sporteve in Prishtina, with a boss every fifth wave. Your best wave is saved.
 
+## Very Kosovo things that happen
+From wave II on, each wave has a good chance of one of these, a few seconds in:
+- **Korriku (July):** the diaspora is home. Cars with German, Swiss, Swedish, Austrian and other plates pour down the real roads around you for about 40 seconds, honking. They flatten zombies, shove you out of the way, the uncles lean out to tell you you've got fat or ask when you're getting married, and now and then one throws you a Peja.
+- **KEDS e ka qi instalimin e rrymës:** the transformer next to you blows and the whole city goes dark for 30 seconds. Street lamps go out, only a few shops with generators stay lit, your light shrinks and zombies move faster. A KEDS van drives around flattening zombies, and if it reaches you it bills you 20% of your Lek. Then the power flickers back, until tomorrow.
+
+**Birra Peja:** sold in restaurants, cafés, markets, petrol stations and corner shops (12 Lek), thrown by the diaspora, and rarely dropped by zombies. +40 health, then 15 seconds tipsy: your aim drifts, you walk a little sideways, the camera sways, Flamur sings tallava and nearby zombies sway with him.
+
 ## Killstreaks (kills without getting hit)
 1. **8: Tirana Kalashnikov**
 2. **15: FMJ upgrade**
@@ -94,6 +101,7 @@ Press **`** (backquote) or open with `?dev`. A panel lists every action; click i
 - **Y** spawn the selected enemy type at the cursor, **U** cycle the type
 - **G** god mode, **H** full health, **L** +500 Lek, **J** every killstreak, **T** teleport to cursor, **R** reveal all discoveries, **X** unlock every chapter
 - **Shift+1–4** jump to a chapter, **Shift+5** Wedding Night, **Shift+6** Endless
+- **P** drink a Peja, **V** start Korriku, **E** KEDS power cut
 - **[** and **]** halve or double game speed, **I** stats overlay (fps, zombies, particles, tiles), **F** collision and pathing view
 
 ## Dev flags

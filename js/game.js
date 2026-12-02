@@ -1608,7 +1608,8 @@ function drawPickups() {
 // ---------- lighting ----------
 function drawLighting() {
   const lw = lightCv.width, lh = lightCv.height, s = lw / W;
-  let dark = .6;
+  const kd = typeof kedsDark === 'function' ? kedsDark() : 0; // KEDS power cut
+  let dark = .6 + .32 * kd;
   if (G.state === 'title') dark = .5;
   if (G.qte && (G.qte.step === 'boom')) dark = .45;
   lctx.globalCompositeOperation = 'source-over'; lctx.clearRect(0, 0, lw, lh);
@@ -1619,8 +1620,8 @@ function drawLighting() {
     if (sx < -sr || sy < -sr || sx > lw + sr || sy > lh + sr) return;
     lctx.globalAlpha = Math.min(1, a); lctx.drawImage(lightBlob(), sx - sr, sy - sr, sr * 2, sr * 2); lctx.globalAlpha = 1;
   };
-  lightsFor(L);
-  if (G.state !== 'title') L(P.x, P.y - 10, 280, .8);
+  if (kd < .5) lightsFor(L); else for (const lm of landmarks) if (lm.kind !== 'label' && Math.random() < .02) L(lm.x, lm.y, 200, .3);
+  if (G.state !== 'title') L(P.x, P.y - 10, kd > .5 ? 190 : 280, .8);
   for (let i = Math.max(0, G.lights.length - 24); i < G.lights.length; i++) { const l = G.lights[i]; L(l.x, l.y, l.r, l.a * clamp(l.life / l.max * 1.5, 0, 1)); }
   let fl = 0; for (const p of G.parts) if (((p.k === 'fire' && Math.random() < .25) || (p.k === 'mega' && p.fire && Math.random() < .08)) && fl++ < 16) L(p.x, p.y, p.s * 5, .5);
   for (const f of G.fx) if (f.t === 'wreck') L(f.x, f.y, 180, .6);
@@ -1630,7 +1631,7 @@ function drawLighting() {
   // warm lamp halos
   ctx.setTransform(DPR * cam.z, 0, 0, DPR * cam.z, DPR * (W / 2 - cam.x * cam.z), DPR * (H / 2 - cam.y * cam.z));
   ctx.globalCompositeOperation = 'lighter';
-  const hs = haloSprite(); for (const l of lamps) { const x = l.x + 11, y = l.y - 66; if (Math.abs(x - cam.x) > W / cam.z || Math.abs(y - cam.y) > H / cam.z) continue; ctx.drawImage(hs, x - 26, y - 26, 52, 52); }
+  const hs = haloSprite(); if (kd < .5) for (const l of lamps) { const x = l.x + 11, y = l.y - 66; if (Math.abs(x - cam.x) > W / cam.z || Math.abs(y - cam.y) > H / cam.z) continue; ctx.drawImage(hs, x - 26, y - 26, 52, 52); }
   ctx.globalCompositeOperation = 'source-over';
 }
 
