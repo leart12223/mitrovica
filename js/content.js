@@ -126,7 +126,7 @@ function drawZombieExtras(e) {
     ctx.fillStyle = '#111'; ctx.fillRect(14, -36, 5, 9); ctx.fillStyle = Math.floor(G.time * 6) % 2 ? '#fff' : '#ffd6e8'; circ(16.5, -38, 4); ctx.fill();
     ctx.fillStyle = '#ff2d55'; ctx.fillRect(-12, -58, 18, 8); ctx.fillStyle = '#fff'; ctx.font = `7px ${FT}`; ctx.fillText('LIVE', -10, -51.5);
     ctx.restore();
-    const gr = ctx.createRadialGradient(e.x, e.y - 20, 0, e.x, e.y - 20, 280); gr.addColorStop(0, 'rgba(255,111,168,.12)'); gr.addColorStop(1, 'rgba(255,111,168,0)'); ctx.fillStyle = gr; circ(e.x, e.y - 20, 280); ctx.fill();
+    ctx.strokeStyle = `rgba(255,111,168,${.25 + Math.sin(G.time * 4) * .1})`; ctx.lineWidth = 2; ctx.setLineDash([8, 10]); ctx.beginPath(); ctx.ellipse(e.x, e.y, 280, 196, 0, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
   }
   if (T === 'roadworker') { ctx.fillStyle = '#ff7a00'; ctx.fillRect(e.x - 8, e.y - 31, 16, 7); ctx.fillStyle = '#e6ff3a'; ctx.fillRect(e.x - 8, e.y - 27, 16, 2); ctx.fillStyle = '#ffcc00'; ctx.beginPath(); ctx.arc(e.x + fx * 2, e.y - 42, 7, Math.PI, 0); ctx.fill(); ctx.strokeStyle = '#6b4423'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(e.x - fx * 6, e.y - 30); ctx.lineTo(e.x - fx * 14, e.y - 4); ctx.stroke(); ctx.fillStyle = '#888'; ctx.fillRect(e.x - fx * 16 - 3, e.y - 6, 7, 6); }
   if (T === 'waiter') { ctx.fillStyle = '#fff'; ctx.fillRect(e.x - 8, e.y - 31, 16, 14); ctx.fillStyle = '#111'; ctx.fillRect(e.x - 3, e.y - 31, 6, 3); ctx.fillStyle = '#ddd'; ctx.beginPath(); ctx.ellipse(e.x + fx * 16, e.y - 30, 9, 3, 0, 0, TAU); ctx.fill(); ctx.fillStyle = '#6b3e1f'; ctx.fillRect(e.x + fx * 16 - 3, e.y - 36, 6, 6); }
@@ -134,7 +134,7 @@ function drawZombieExtras(e) {
   if (T === 'cousin') { ctx.fillStyle = '#e8c34a'; ctx.beginPath(); ctx.arc(e.x, e.y - 30, 6, .3, Math.PI - .3); ctx.strokeStyle = '#e8c34a'; ctx.lineWidth = 1.2; ctx.stroke(); ctx.fillStyle = '#111'; ctx.fillRect(e.x + fx * 1, e.y - 39, 7 * fx, 2); }
   if (T === 'soot' && Math.random() < .2) part({ k: 'smoke', x: e.x + rnd(-8, 8), y: e.y - 20, vx: rnd(-10, 10), vy: -20, life: .8, s: 6, c: '30,30,30' });
   if (T === 'arber') { ctx.strokeStyle = '#d8e6f2'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(e.x + fx * 10, e.y - 4); ctx.lineTo(e.x + fx * 16, e.y - 62); ctx.stroke(); ctx.fillStyle = '#d8e6f2'; ctx.beginPath(); ctx.moveTo(e.x + fx * 16, e.y - 70); ctx.lineTo(e.x + fx * 13, e.y - 60); ctx.lineTo(e.x + fx * 19, e.y - 60); ctx.fill(); }
-  if (e.bubble) { e.bubble.t -= 1 / 60; if (e.bubble.t <= 0) e.bubble = null; else drawBubble(e.x, e.y - 70, e.bubble.text); }
+  if (e.bubble) { e.bubble.t -= 1 / 60; if (e.bubble.t <= 0) e.bubble = null; else if (G.enemies.length < 40) drawBubble(e.x, e.y - 70, e.bubble.text); }
 }
 function updateCones(dt) { for (const c of G.cones) c.life -= dt; G.cones = G.cones.filter(c => c.life > 0); }
 function drawCones() {
@@ -176,7 +176,7 @@ updateStreakInput = function () {
   if (inp.s1 && G.charges.k > 0) { G.charges.k--; equipGun('ak'); }
   if (inp.s2 && G.charges.f > 0) { G.charges.f--; equipGun('fmj'); }
   if (inp.s3 && G.charges.d > 0) { G.charges.d--; const t = isTouch ? bestCluster() : { x: inp.ax, y: inp.ay }; callDiaspora(t.x, t.y); }
-  if (inp.s4 && G.charges.b > 0) { if (isTouch) { const t = bestCluster(); callStrike(t.x, t.y); } else { G.targeting = true; sfx('beep'); } }
+  if (inp.s4 && G.charges.b > 0) { const t = bestCluster(); callStrike(t.x, t.y); }
   if (inp.s5 && G.charges.a > 0 && !G.ally) { G.charges.a--; callLegend(); }
   if (inp.swapP && P.gun) { P.weapon = P.weapon === 'gun' ? 'sickle' : 'gun'; sfx('click'); }
 };

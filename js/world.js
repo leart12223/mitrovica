@@ -212,7 +212,7 @@ function flowDir(x, y) {
 }
 
 // ---------- ground tiles ----------
-const TILE = 512, TILE_CAP = 56; const tiles = new Map(); const decals = [];
+const TILE = 512, TILE_CAP = 72; const tiles = new Map(); const decals = [];
 let noisePat = null;
 function getNoise() {
   if (noisePat) return noisePat;
@@ -220,9 +220,11 @@ function getNoise() {
   for (let i = 0; i < 1400; i++) { x.fillStyle = R() < .5 ? `rgba(255,255,255,${R() * .08})` : `rgba(0,0,0,${R() * .12})`; x.beginPath(); x.arc(R() * 256, R() * 256, 1 + R() * 9, 0, TAU); x.fill(); }
   noisePat = c; return c;
 }
-function getTile(tx, ty) {
+let tileBudget = 2;
+function getTile(tx, ty, prefetch) {
   const key = tx + ',' + ty; let t = tiles.get(key);
-  if (t) { tiles.delete(key); tiles.set(key, t); return t; }
+  if (t) { if (!prefetch) { tiles.delete(key); tiles.set(key, t); } return t; }
+  if (tileBudget <= 0) return null; tileBudget--;
   t = document.createElement('canvas'); t.width = t.height = TILE; renderTile(t.getContext('2d'), tx * TILE, ty * TILE);
   tiles.set(key, t);
   if (tiles.size > TILE_CAP) tiles.delete(tiles.keys().next().value);
@@ -264,7 +266,7 @@ function paintDecal(c, d, ox, oy) {
   else if (d.k === 'crack') { c.strokeStyle = 'rgba(20,16,12,.6)'; c.lineWidth = 2; const R = mulberry(d.seed); for (let i = 0; i < 9; i++) { let a = R() * TAU, px = x, py = y; c.beginPath(); c.moveTo(px, py); for (let k = 0; k < 4; k++) { a += R() - .5; px += Math.cos(a) * d.s / 4; py += Math.sin(a) * d.s / 4; c.lineTo(px, py); } c.stroke(); } }
 }
 function addDecal(d) {
-  d.seed = d.seed || (Math.random() * 1e6 | 0); decals.push(d); if (decals.length > 900) decals.splice(0, 100);
+  d.seed = d.seed || (Math.random() * 1e6 | 0); decals.push(d); if (decals.length > 450) decals.splice(0, 60);
   const m = 300;
   for (let ty = Math.max(0, (d.y - m) / TILE | 0); ty <= (d.y + m) / TILE; ty++) for (let tx = Math.max(0, (d.x - m) / TILE | 0); tx <= (d.x + m) / TILE; tx++) { const t = tiles.get(tx + ',' + ty); if (t) paintDecal(t.getContext('2d'), d, tx * TILE, ty * TILE); }
 }
@@ -273,9 +275,14 @@ function decalScorch(x, y, r) { addDecal({ k: 'scorch', x, y, s: r }); }
 function decalCrack(x, y, r) { addDecal({ k: 'crack', x, y, s: r }); }
 function decalDot(x, y, r, col) { addDecal({ k: 'dot', x, y, s: r, col }); }
 function drawGround(vx0, vy0, vx1, vy1) {
-  for (let ty = Math.max(0, vy0 / TILE | 0); ty <= Math.min(Math.ceil(WH / TILE) - 1, vy1 / TILE | 0); ty++)
-    for (let tx = Math.max(0, vx0 / TILE | 0); tx <= Math.min(Math.ceil(WW / TILE) - 1, vx1 / TILE | 0); tx++)
-      ctx.drawImage(getTile(tx, ty), tx * TILE, ty * TILE);
+  tileBudget = 2;
+  const nx = Math.ceil(WW / TILE) - 1, ny = Math.ceil(WH / TILE) - 1, x0 = Math.max(0, vx0 / TILE | 0), x1 = Math.min(nx, vx1 / TILE | 0), y0 = Math.max(0, vy0 / TILE | 0), y1 = Math.min(ny, vy1 / TILE | 0);
+  for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
+    const t = getTile(tx, ty);
+    if (t) ctx.drawImage(t, tx * TILE, ty * TILE); else { ctx.fillStyle = MAP.theme.grass; ctx.fillRect(tx * TILE, ty * TILE, TILE, TILE); }
+  }
+  // prepare one tile just outside the view so walking never waits on it
+  if (tileBudget > 0) for (let ty = Math.max(0, y0 - 1); ty <= Math.min(ny, y1 + 1) && tileBudget > 0; ty++) for (let tx = Math.max(0, x0 - 1); tx <= Math.min(nx, x1 + 1); tx++) if (!tiles.has(tx + ',' + ty)) { tileBudget = 1; getTile(tx, ty, true); tileBudget = 0; break; }
 }
 function riverShimmer(vx0, vy0, vx1, vy1) {
   ctx.strokeStyle = 'rgba(170,210,235,.16)'; ctx.lineWidth = 2;
@@ -492,7 +499,8 @@ function drawTreeCached(t) {
   }
   ctx.drawImage(s.c, t.x - s.w / 2, t.y - s.h + 2, s.w, s.h);
 }
-let LIGHT_BLOB = null;
+let LIGHT_BLOB = null, HALO = null;
+function haloSprite() { if (HALO) return HALO; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); const gr = x.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,210,130,.5)'); gr.addColorStop(1, 'rgba(255,180,90,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); HALO = c; return c; }
 function lightBlob() {
   if (LIGHT_BLOB) return LIGHT_BLOB;
   const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
@@ -624,9 +632,8 @@ function drawStorefront(s) {
   // sign + awning / neon / cross
   const signW = Math.min(W0 + 6, 130);
   if (c === 'pharmacy') { const on = Math.floor(t * 2 + s.seed * 4) % 3 !== 0; ctx.fillStyle = on ? '#2bd46a' : '#1a7a3e'; ctx.fillRect(hw - 2, -48, 14, 4); ctx.fillRect(hw + 3, -53, 4, 14); }
-  if (c === 'fast_food' || (c === 'food' && s.seed > .6)) { ctx.shadowColor = '#ffcf4a'; ctx.shadowBlur = 8; }
+  if (c === 'food' && s.seed > .6) { ctx.fillStyle = `rgba(255,207,74,${.25 + Math.sin(t * 3 + s.seed * 9) * .1})`; ctx.fillRect(-signW / 2 - 3, -H1 - 17, signW + 6, 19); }
   shopSign(s, signW, -H1 - 14, c === 'market' ? 15 : 13);
-  ctx.shadowBlur = 0;
   if (c === 'cafe' || c === 'bakery' || (c === 'food' && s.seed < .6)) {
     const a1 = s.col, a2 = c === 'bakery' ? '#fff3d6' : '#f1ece0';
     for (let k = -hw; k < hw; k += 7) { ctx.fillStyle = ((k + hw) / 7 | 0) % 2 ? a2 : a1; ctx.beginPath(); ctx.moveTo(k, -H1 + 1); ctx.lineTo(k + 7, -H1 + 1); ctx.lineTo(k + 8.5, -H1 + 9); ctx.lineTo(k - 1.5, -H1 + 9); ctx.fill(); }

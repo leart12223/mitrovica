@@ -43,7 +43,7 @@ Every wave is a countdown. Survive until the clock hits zero and the rest of the
 1. **8: Tirana Kalashnikov**
 2. **15: FMJ upgrade**
 3. **22: Diaspora Strike.** A convoy of German, Swiss, British, Austrian and Swedish-plated cars drives down the nearest real road and runs everything over.
-4. **30: Israeli/Somaliland carpet bomb**
+4. **30: Israeli/Somaliland carpet bomb.** Automatic: the jets hit the biggest crowd (or the boss).
 5. **40: Legjenda.** Adem Jashari stands with Flamur for 20 seconds and covers him with his rifle.
 
 ## Enemies

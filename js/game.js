@@ -29,7 +29,7 @@ function resize() {
   DPR = Math.min(2, window.devicePixelRatio || 1); W = innerWidth; H = innerHeight;
   cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
   cv.style.width = W + 'px'; cv.style.height = H + 'px';
-  lightCv.width = Math.ceil(W / 2); lightCv.height = Math.ceil(H / 2);
+  lightCv.width = Math.ceil(W / 3); lightCv.height = Math.ceil(H / 3);
 }
 addEventListener('resize', resize); resize();
 
@@ -282,8 +282,9 @@ function addShake(v) { G.shake = Math.min(1.6, G.shake + v); }
 function light(x, y, r, a, life) { G.lights.push({ x, y, r, a, life, max: life }); }
 
 // ---------- particles ----------
-function part(o) { if (G.parts.length > 1400) G.parts.splice(0, 200); o.max = o.life; o.z = o.z || 0; o.vz = o.vz || 0; G.parts.push(o); }
+function part(o) { if (G.parts.length > 650) G.parts.splice(0, 120); if (o.k === 'smoke' && o.s > 34) o.s = 34; o.max = o.life; o.z = o.z || 0; o.vz = o.vz || 0; G.parts.push(o); }
 function bloodBurst(x, y, a, n = 8, col = '#7a1010') {
+  if (G.enemies.length > 35) n = Math.ceil(n / 2);
   for (let i = 0; i < n; i++) { const s = rnd(60, 260), aa = a + rnd(-.8, .8); part({ k: 'blood', x, y, z: 14, vx: Math.cos(aa) * s, vy: Math.sin(aa) * s, vz: rnd(40, 180), life: rnd(.4, .8), s: rnd(1.5, 3.5), c: col }); }
 }
 function sparks(x, y, n = 8, col = '#ffd27a') { for (let i = 0; i < n; i++) { const a = rnd(TAU), s = rnd(120, 420); part({ k: 'spark', x, y, z: 12, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rnd(.15, .35), s: 2, c: col }); } }
@@ -439,7 +440,7 @@ function updateWaves(dt) {
   // survive the clock: spawning speeds up and the crowd grows as the wave goes on
   const ws = G.ws, w = curWave(G.wave);
   ws.t += dt; const p = clamp(ws.t / ws.dur, 0, 1);
-  const cap = Math.min(75, Math.round(lerp(w.maxAlive * 1.0, w.maxAlive * 2.2, p))), rate = w.rate * lerp(.7, .28, p);
+  const cap = Math.min(60, Math.round(lerp(w.maxAlive * 1.0, w.maxAlive * 2.2, p))), rate = w.rate * lerp(.7, .28, p);
   ws.spawnT -= dt;
   if (ws.spawnT <= 0 && G.enemies.length < cap) {
     const sp = ringSpawn(w), n = rint(2, G.wave + 3 + Math.floor(p * 3));
@@ -726,7 +727,7 @@ function updateParts(dt) {
     switch (p.k) {
       case 'blood': case 'debris': case 'shell':
         p.vz -= 900 * dt; p.z += p.vz * dt; p.x += p.vx * dt; p.y += p.vy * dt;
-        if (p.z <= 0) { p.z = 0; if (p.k === 'blood') { if (Math.random() < .2) decalDot(p.x, p.y, p.s * 1.3, p.c === '#7fbf2a' ? 'rgba(90,140,30,.4)' : p.c === '#f3e6b0' ? 'rgba(240,230,190,.35)' : 'rgba(90,12,12,.45)'); p.life = 0; } else { p.vz = -p.vz * .35; p.vx *= .6; p.vy *= .6; } }
+        if (p.z <= 0) { p.z = 0; if (p.k === 'blood') { if (Math.random() < .07) decalDot(p.x, p.y, p.s * 1.3, p.c === '#7fbf2a' ? 'rgba(90,140,30,.4)' : p.c === '#f3e6b0' ? 'rgba(240,230,190,.35)' : 'rgba(90,12,12,.45)'); p.life = 0; } else { p.vz = -p.vz * .35; p.vx *= .6; p.vy *= .6; } }
         break;
       case 'fire': p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vx *= .92; p.vy *= .92; p.vz *= .97; break;
       case 'smoke': p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= .95; p.vy = p.vy * .95 - 8 * dt; p.s += dt * 14; break;
@@ -1360,7 +1361,7 @@ function drawZombieBody(e) {
   if (T === 'brute' && e.armor > 0) { ctx.fillStyle = W2 || '#2b2f36'; ctx.beginPath(); ctx.arc(2, -38, 7.2, Math.PI, 0); ctx.fill(); ctx.fillStyle = 'rgba(120,180,220,.45)'; ctx.fillRect(3, -39, 6, 3); }
   else { ctx.fillStyle = 'rgba(30,30,25,.6)'; ctx.beginPath(); ctx.arc(1, -39, 6, Math.PI * 1.05, Math.PI * 1.7); ctx.fill(); }
   ctx.restore();
-  if (e.hp < e.max && !e.dead && (T === 'brute' || T === 'bloater' || e.hp < e.max * .99)) { const w = e.r * 2; ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(e.x - w / 2, e.y - 52 * s, w, 3); ctx.fillStyle = '#d33'; ctx.fillRect(e.x - w / 2, e.y - 52 * s, w * Math.max(0, e.hp / e.max), 3); }
+  if (e.hp < e.max && !e.dead && (T === 'brute' || T === 'bloater' || (G.enemies.length < 35 && e.hp < e.max * .99))) { const w = e.r * 2; ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(e.x - w / 2, e.y - 52 * s, w, 3); ctx.fillStyle = '#d33'; ctx.fillRect(e.x - w / 2, e.y - 52 * s, w * Math.max(0, e.hp / e.max), 3); }
 }
 // The Bodybuilder
 function bArm(sx, sy, a1, a2, sleeve, skin, ink, big = 1) {
@@ -1604,7 +1605,7 @@ function drawPickups() {
 
 // ---------- lighting ----------
 function drawLighting() {
-  const lw = lightCv.width, lh = lightCv.height, s = .5;
+  const lw = lightCv.width, lh = lightCv.height, s = lw / W;
   let dark = .6;
   if (G.state === 'title') dark = .5;
   if (G.qte && (G.qte.step === 'boom')) dark = .45;
@@ -1618,8 +1619,8 @@ function drawLighting() {
   };
   lightsFor(L);
   if (G.state !== 'title') L(P.x, P.y - 10, 280, .8);
-  for (const l of G.lights) L(l.x, l.y, l.r, l.a * clamp(l.life / l.max * 1.5, 0, 1));
-  for (const p of G.parts) if ((p.k === 'fire' && Math.random() < .25) || (p.k === 'mega' && p.fire && Math.random() < .08)) L(p.x, p.y, p.s * 5, .5);
+  for (let i = Math.max(0, G.lights.length - 24); i < G.lights.length; i++) { const l = G.lights[i]; L(l.x, l.y, l.r, l.a * clamp(l.life / l.max * 1.5, 0, 1)); }
+  let fl = 0; for (const p of G.parts) if (((p.k === 'fire' && Math.random() < .25) || (p.k === 'mega' && p.fire && Math.random() < .08)) && fl++ < 16) L(p.x, p.y, p.s * 5, .5);
   for (const f of G.fx) if (f.t === 'wreck') L(f.x, f.y, 180, .6);
   if (G.boss && G.boss.phase === 3 && G.state === 'boss') L(G.boss.x, G.boss.y - 40, 200, .5);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1627,13 +1628,13 @@ function drawLighting() {
   // warm lamp halos
   ctx.setTransform(DPR * cam.z, 0, 0, DPR * cam.z, DPR * (W / 2 - cam.x * cam.z), DPR * (H / 2 - cam.y * cam.z));
   ctx.globalCompositeOperation = 'lighter';
-  for (const l of lamps) { const x = l.x + 11, y = l.y - 66; if (Math.abs(x - cam.x) > W / cam.z || Math.abs(y - cam.y) > H / cam.z) continue; const gr = ctx.createRadialGradient(x, y, 0, x, y, 26); gr.addColorStop(0, 'rgba(255,210,130,.5)'); gr.addColorStop(1, 'rgba(255,180,90,0)'); ctx.fillStyle = gr; circ(x, y, 26); ctx.fill(); }
+  const hs = haloSprite(); for (const l of lamps) { const x = l.x + 11, y = l.y - 66; if (Math.abs(x - cam.x) > W / cam.z || Math.abs(y - cam.y) > H / cam.z) continue; ctx.drawImage(hs, x - 26, y - 26, 52, 52); }
   ctx.globalCompositeOperation = 'source-over';
 }
 
 // ---------- world draw ----------
 function render() {
-  { const want = Math.min(3, Math.ceil(DPR * baseZoom() * 2) / 2); if (want !== sprScale) { sprScale = want; resetSprites(); } }
+  { const want = Math.min(1.5, Math.ceil(DPR * baseZoom() * 2) / 2); if (want !== sprScale) { sprScale = want; resetSprites(); } }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = '#07080c'; ctx.fillRect(0, 0, cv.width, cv.height);
   const sh = G.shake * G.shake * 22, shx = rnd(-sh, sh), shy = rnd(-sh, sh);
@@ -1757,7 +1758,7 @@ function drawHUD() {
     }
     if (isTouch) txt('SCORE ' + G.score.toLocaleString(), 16, 152, 15, '#ddd', 'left', FT, 3); else txt('SCORE ' + G.score.toLocaleString(), W - 16, small ? H - 20 : 196, 16, '#ddd', 'right', FT, 3);
     drawMinimap(small);
-    if (G.targeting) txt('CARPET BOMB — CLICK TO MARK THE RUN  •  ESC / RIGHT-CLICK TO CANCEL', W / 2, H - 120, 18, '#ff8a6a', 'center', FT, 4);
+    if (G.targeting) txt('CARPET BOMB INBOUND', W / 2, H - 120, 18, '#ff8a6a', 'center', FT, 4);
   }
   // banner
   if (G.banner && G.banner.title !== undefined) {
