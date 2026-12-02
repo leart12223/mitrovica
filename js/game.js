@@ -272,7 +272,7 @@ const BARKS = {
 };
 function bark(kind, force) {
   if (!force && (G.barkT > 0 || Math.random() < .35)) return;
-  const t = pick(BARKS[kind]); G.barkT = 5; P.bubble = { text: t, t: 1.8 };
+  const t = pick(BARKS[kind]); G.barkT = 5; if (kind !== 'kill') P.bubble = { text: t, t: 1.8 };
   speak(t, 'FLAMUR', false);
 }
 function say(who, text, dur, tr) { G.subs.push({ who, text, tr, dur: dur || clamp(1.6 + text.length * .05, 2.2, 4.6) }); }
@@ -321,7 +321,7 @@ function damageEnemy(e, dmg, a, kb, src) {
   e.kx += Math.cos(a) * kb * kr; e.ky += Math.sin(a) * kb * kr;
   if (src !== 'bullet') { e.stag = e.type === 'brute' ? .08 : .25; if (e.type !== 'brute') e.atk = 0; } else e.stag = Math.max(e.stag, .04);
   bloodBurst(e.x, e.y, a, src === 'bullet' ? 3 : 7, e.type === 'bloater' || e.type === 'spitter' ? '#4f6a1a' : '#6e0f0f');
-  floater(e.x + rnd(-6, 6), e.y - 40, Math.round(dmg), src === 'heavy' ? '#ffcf4a' : '#fff', src === 'heavy' ? 20 : 14, .6);
+  if (src === 'heavy' && dmg >= 40) floater(e.x + rnd(-6, 6), e.y - 40, Math.round(dmg), '#ffcf4a', 18, .6);
   G.combo++; G.comboT = 2.2; G.maxCombo = Math.max(G.maxCombo, G.combo);
   if (e.hp <= 0) killEnemy(e, src, a);
 }
@@ -788,7 +788,7 @@ function hurtBoss(dmg) {
   const B = G.boss; if (!B || G.state !== 'boss' || B.st === 'roar' || B.st === 'down' || B.dead || B.inv || B.hidden) return;
   if (B.st === 'flex' && B.type === 'bodybuilder') { dmg *= .15; if (Math.random() < .3) floater(B.x, B.y - 120, 'TOO SWOLE', '#ffd700', 14, .6); }
   B.hp -= dmg; B.flash = .1; G.combo++; G.comboT = 2.2; G.maxCombo = Math.max(G.maxCombo, G.combo); G.score += Math.round(dmg);
-  floater(B.x + rnd(-20, 20), B.y - 110, Math.round(dmg), '#ffe08a', 15, .6);
+  if (dmg >= 60) floater(B.x + rnd(-20, 20), B.y - 110, Math.round(dmg), '#ffe08a', 15, .6);
   if (Math.random() < .04 && !B.bubble) { if (B.type === 'bodybuilder') bossSay('hit'); else bossLine(B, 'hit'); }
   if (B.hp <= 0) { B.hp = 0; bossDown(); return; }
   const ph = B.hp > B.max * .66 ? 1 : B.hp > B.max * .33 ? 2 : 3;

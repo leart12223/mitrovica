@@ -83,10 +83,10 @@ function hudPlayer(small) {
   const ly = hy + (Math.ceil(n / per) - 1) * 16 + 26;
   coin(hx - 2, ly - 5, 7); uiText(String(G.lek || 0), hx + 10, ly, 15, UI.bone, 'left', FD, 700);
   const gun = P.weapon === 'gun' && P.gun;
-  uiText(WEAPON_NAME[gun ? P.gun : 'sickle'] + (gun ? '  ' + P.ammo : ''), hx + 64, ly, 11, gun ? UI.gold : UI.dim, 'left', FD, 600, 1.5);
+  if (gun) uiText(WEAPON_NAME[P.gun] + '  ' + P.ammo, hx + 64, ly, 11, UI.gold, 'left', FD, 600, 1.5);
   if (P.gun && !gun) uiText((isTouch ? 'SWAP' : 'Q') + ' · ' + (P.gun === 'fmj' ? 'FMJ' : 'KALLASH') + ' ' + P.ammo, hx + 64, ly + 15, 10, UI.faint, 'left', FD, 600, 1);
   const b = []; if (G.buffs) { if (G.buffs.spd > 0) b.push('makiato ' + Math.ceil(G.buffs.spd)); if (G.buffs.dmg > 0) b.push('bakllava ' + Math.ceil(G.buffs.dmg)); if (G.buffs.regen > 0) b.push('çaj ' + Math.ceil(G.buffs.regen)); }
-  if (b.length) uiText(b.join('  ·  '), hx, ly + 18, 13, UI.gold, 'left', FS, 500);
+  if (b.length && !small) uiText(b.join('  ·  '), hx, ly + 18, 13, UI.gold, 'left', FS, 500); else b.length = 0;
   // killstreak diamonds in a row under the lek line
   const sy = ly + (b.length ? 40 : 24);
   if (!(small && isTouch)) STREAKS.forEach((S, i) => {
@@ -97,9 +97,6 @@ function hudPlayer(small) {
     if (!ready && !G.cyc[S.key]) { const p = clamp(G.streak / S.need, 0, 1); ctx.fillStyle = 'rgba(236,230,218,.3)'; ctx.save(); ctx.beginPath(); ctx.rect(dx - 9, dy + 9 - 18 * p, 18, 18 * p); ctx.clip(); diamond(dx, dy, 9, true); ctx.restore(); }
     uiText(String(i + 1), dx, dy + 3.5, 9, ready ? '#fff' : UI.dim, 'center', FD, 700);
   });
-  // a quiet legend for ready streaks
-  const rdy = STREAKS.filter(S => G.charges[S.key] > 0);
-  if (rdy.length && !isTouch) uiText(rdy.map(S => (STREAKS.indexOf(S) + 1) + ' ' + S.name.toLowerCase()).join('   '), hx - 4, sy + 26, 14, '#ff6a7e', 'left', FS, 700, 0, 4);
 }
 function hudTop(small) {
   const cx = W / 2;
@@ -107,15 +104,14 @@ function hudTop(small) {
   if (G.state === 'play' && G.ws) {
     const w = curWave(G.wave), left = Math.max(0, G.ws.dur - G.ws.t), mm = Math.floor(left / 60), ss = Math.floor(left % 60), urgent = left < 10;
     const y = small ? 118 : 34;
-    uiText((w.name + '  ·  ' + w.sub).toUpperCase(), cx, y, small ? 12 : 14, UI.dim, 'center', FD, 600, 3);
-    ornLine(cx, y + 10, small ? 220 : 320, UI.bone, .7);
+    uiText(w.name.replace(/^WAVE |^VALA /, '').toUpperCase(), cx, y, small ? 11 : 12, UI.faint, 'center', FD, 600, 3);
+    ornLine(cx, y + 10, small ? 120 : 160, UI.bone, .5);
     uiText(mm + ':' + String(ss).padStart(2, '0'), cx, y + 36, small ? 22 : 26, urgent && Math.floor(G.time * 4) % 2 ? '#ff4a62' : UI.bone, 'center', FD, 700, 2);
     ctx.fillStyle = 'rgba(236,230,218,.15)'; ctx.fillRect(cx - 60, y + 44, 120, 1.5); ctx.fillStyle = urgent ? UI.red : UI.bone; ctx.fillRect(cx - 60, y + 44, 120 * clamp(G.ws.t / G.ws.dur, 0, 1), 1.5);
   } else if (G.state === 'break') {
     uiText('PUSHIM', cx, small ? 118 : 36, small ? 12 : 14, UI.dim, 'center', FD, 600, 4); ornLine(cx, (small ? 118 : 36) + 10, 220, UI.bone, .7);
     uiText(String(Math.ceil(G.breakT)), cx, (small ? 118 : 36) + 40, 26, UI.bone, 'center', FD, 700);
   }
-  if (G.mode === 'endless' && G.state !== 'boss') { const b = store('endless'); if (b) uiText('best · vala ' + b.wave, cx, small ? 182 : 100, 13, UI.faint, 'center', FS, 500); }
 }
 function hudBoss(small) {
   const B = G.boss; if (!B || G.state !== 'boss') return;
@@ -130,11 +126,10 @@ function hudBoss(small) {
   uiText(D.phases[B.phase - 1], W / 2, y + 24, 13, UI.dim, 'center', FS, 500, 1);
 }
 function hudCombo(small) {
-  if (G.combo < 5) return;
+  if (G.combo < 15) return;
   const x = W - (small ? 56 : 84), y = H / 2 - 40, a = clamp(G.comboT / 2.2, 0, 1);
   ctx.globalAlpha = .4 + a * .6;
   uiText(String(G.combo), x, y, small ? 30 : 42, G.combo >= 32 ? '#ff4a62' : UI.bone, 'center', FD, 900, 0, 8);
-  uiText(['', 'mirë', 'brutal', 'egër', 'ballkanik', 'masakër'][Math.min(5, Math.floor(G.combo / 8) + 1)], x, y + 20, 15, UI.dim, 'center', FS, 700);
   ctx.globalAlpha = 1;
 }
 function hudArea() {
@@ -150,6 +145,8 @@ function hudArea() {
 function hudBanner(small) {
   const b = G.banner; if (!b) return;
   const a = clamp(Math.min(b.t * 4, (b.dur - b.t) * 3), 0, 1), y = H * .42; if (!b.title && !b.sub) return;
+  const big = !playableState() || /^(WAVE|VALA)|SURVIVED|^HE GOT/.test(b.title || '') || Object.values(BOSS_DEFS).some(D => D.name === b.title);
+  if (!big) { ctx.globalAlpha = a; const ty = small ? 190 : 110, line = (b.sub || b.title || '').toLowerCase().replace(/ — press .*$/, '').replace(/ ready$/, ' ·  ready'); uiText(line, W / 2, ty, small ? 15 : 17, b.title === 'KILLSTREAK' ? '#ff8a9a' : UI.bone, 'center', FS, 700, 0, 6); ctx.globalAlpha = 1; return; }
   ctx.globalAlpha = a;
   const g = ctx.createLinearGradient(0, y - 60, 0, y + 40); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(.5, 'rgba(0,0,0,.45)'); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(0, y - 60, W, 100);
   if (b.title) uiText(b.title.toUpperCase(), W / 2, y, small ? 30 : 48, UI.bone, 'center', FD, 700, 4, 12);
@@ -170,9 +167,9 @@ function hudSub(small) {
 }
 function hudTips(small) {
   if (G.tip) {
-    G.tip.t += 1 / 60; const a = clamp(Math.min(G.tip.t * 3, (5 - G.tip.t) * 2), 0, 1);
+    G.tip.t += 1 / 60; const a = clamp(Math.min(G.tip.t * 3, (3 - G.tip.t) * 2), 0, 1);
     if (a <= 0 && G.tip.t > 1) G.tip = null;
-    else { ctx.globalAlpha = a; const y = small ? 220 : 128; uiText(G.tip.title.replace('NEW: ', ''), W / 2, y, small ? 16 : 18, '#ff8a9a', 'center', FD, 700, 3, 6); uiText(G.tip.sub.toLowerCase(), W / 2, y + 20, small ? 14 : 16, UI.dim, 'center', FS, 500, 0, 4); ctx.globalAlpha = 1; }
+    else { ctx.globalAlpha = a; const y = small ? 214 : 132; uiText(G.tip.title.replace('NEW: ', '').toLowerCase() + '  —  ' + G.tip.sub.toLowerCase().split(' — ')[0].split('. ')[0], W / 2, y, small ? 13 : 15, '#ff8a9a', 'center', FS, 700, 0, 5); ctx.globalAlpha = 1; }
   }
   if (G.disc) {
     const d = G.disc; d.t += 1 / 60; const a = clamp(Math.min(d.t * 3, (6 - d.t) * 2), 0, 1);
@@ -198,7 +195,6 @@ function drawMinimap(small) {
   ctx.fillStyle = UI.bone; for (const [cx, cy] of [[x - 4, y - 4], [x + mw + 4, y - 4], [x - 4, y + mh + 4], [x + mw + 4, y + mh + 4]]) diamond(cx, cy, 3, true);
   uiText('V', x + mw / 2, y - 8, 10, UI.dim, 'center', FD, 700);
   if (G.up) uiText('zbulime ' + G.found.size + ' / ' + G.foundTotal, x + mw, y + mh + 20, 14, UI.dim, 'right', FS, 700);
-  uiText(G.score.toLocaleString(), x + mw, y + mh + 38, 13, UI.faint, 'right', FD, 600, 1);
 }
 function drawTouch() {
   if (stick.id !== null) { ctx.strokeStyle = 'rgba(236,230,218,.3)'; ctx.lineWidth = 1.5; circ(stick.x0, stick.y0, 55); ctx.stroke(); ctx.fillStyle = 'rgba(236,230,218,.3)'; const dx = stick.x - stick.x0, dy = stick.y - stick.y0, d = Math.hypot(dx, dy), m = Math.min(d, 55); diamond(stick.x0 + (d ? dx / d * m : 0), stick.y0 + (d ? dy / d * m : 0), 18, true); }

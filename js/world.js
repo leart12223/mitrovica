@@ -645,8 +645,8 @@ function drawRoofSign(s) {
   const r = s.roof, y = r.y - r.H - 4;
   ctx.save(); ctx.translate(r.x, y);
   ctx.fillStyle = '#333'; ctx.fillRect(-12, -2, 2, 8); ctx.fillRect(10, -2, 2, 8);
-  ctx.font = `700 9px ${FB}`; const w = Math.min(100, ctx.measureText(s.name).width + 24);
-  shopSign(s, w, -14, 13);
+  ctx.fillStyle = s.col; ctx.fillRect(-9, -16, 18, 15); ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = 1; ctx.strokeRect(-9, -16, 18, 15);
+  shopIcon(s.cat, 0, -8.5, .9);
   ctx.restore();
 }
 function drawKiosk(s) {
