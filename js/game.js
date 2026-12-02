@@ -408,10 +408,7 @@ function startWave(i) {
   G.wave = i; G.checkpoint = i;
   if (G.mode === 'endless' && endlessBossWave()) { startBossIntro(); return; }
   const w = curWave(i);
-  const q = [];
-  for (const k in w.counts) for (let n = 0; n < w.counts[k]; n++) q.push({ k, o: (k === 'brute' || k === 'bloater' ? .35 : 0) + Math.random() });
-  q.sort((a, b) => a.o - b.o);
-  G.ws = { queue: q.map(o => o.k), spawnT: 1.2, surgeT: w.surge, total: q.length };
+  G.ws = { t: 0, dur: waveDuration(i), spawnT: 1.2, surgeT: w.surge, over: false };
   G.state = 'play'; G.stateT = 0;
   banner(w.name, w.sub, 3.4); music(w.mus);
   const lines = [["Hajt bre, afrohuni!", "Come on then, get closer!"], ["Valla paskan dalë prej çdo qoshe!", "I swear, they're coming out of every corner!"], ["Krejt qyteti plot me ta... e unë me papuqe.", "The whole town full of them... and me in slippers."], ['Edhe ma shumë? Ku po i gjeni, bre?', 'Even more? Where do you find them, man?']];
@@ -438,27 +435,42 @@ function ringSpawn(w) {
 }
 function spawnAt(sp, type) { const e = spawnEnemy(type, sp.x + rnd(-30, 30), sp.y + rnd(-30, 30)); resolve(e); return e; }
 function updateWaves(dt) {
+  // survive the clock: spawning speeds up and the crowd grows as the wave goes on
   const ws = G.ws, w = curWave(G.wave);
+  ws.t += dt; const p = clamp(ws.t / ws.dur, 0, 1);
+  const cap = Math.round(lerp(w.maxAlive * .55, w.maxAlive * 1.25, p)), rate = w.rate * lerp(1.25, .5, p);
   ws.spawnT -= dt;
-  if (ws.queue.length && ws.spawnT <= 0 && G.enemies.length < w.maxAlive) {
-    const sp = ringSpawn(w), n = Math.min(ws.queue.length, rint(1, G.wave + 2));
-    for (let i = 0; i < n; i++) spawnAt(sp, ws.queue.shift());
-    ws.spawnT = w.rate * rnd(.7, 1.3) * n;
+  if (ws.spawnT <= 0 && G.enemies.length < cap) {
+    const sp = ringSpawn(w), n = rint(1, G.wave + 2 + Math.floor(p * 2));
+    for (let i = 0; i < n; i++) spawnAt(sp, pickType(w, p));
+    ws.spawnT = rate * rnd(.7, 1.3) * n;
   }
   if (w.surge) {
-    ws.surgeT -= dt;
-    if (ws.surgeT <= 0 && ws.queue.length > 6) {
+    ws.surgeT -= dt * (1 + p);
+    if (ws.surgeT <= 0) {
       ws.surgeT = w.surge; const sp = ringSpawn(w);
       banner('HORDE INCOMING', 'FROM ' + sp.name, 2.2); sfx('roar');
-      for (let i = 0; i < 9 && ws.queue.length; i++) { const k = ws.queue.findIndex(t => t === 'runner'); spawnAt(sp, k >= 0 ? ws.queue.splice(k, 1)[0] : ws.queue.shift()); }
+      for (let i = 0; i < 8 + Math.floor(p * 6); i++) spawnAt(sp, Math.random() < .6 ? 'runner' : pickType(w, p));
     }
   }
-  if (!ws.queue.length && G.enemies.length === 0) waveClear();
+  if (ws.dur - ws.t < 10 && !ws.warned) { ws.warned = true; say('FLAMUR', 'Edhe dhjetë sekonda! Duro!', 1.6, 'Ten more seconds! Hold on!'); }
+  if (ws.t >= ws.dur) {
+    // time's up: the rest of the wave collapses
+    for (const e of G.enemies) { e.dead = true; bloodBurst(e.x, e.y, rnd(TAU), 4); part({ k: 'corpse', x: e.x, y: e.y, life: 2.4, s: e.r, c: e.suit[0], skin: e.skin, face: e.face, type: e.type }); }
+    G.enemies = []; G.eproj = []; G.lobs = [];
+    waveClear();
+  }
+}
+function waveDuration(i) { return G.mode === 'endless' ? Math.min(150, 40 + i * 10) : G.mode === 'wedding' ? 50 + i * 15 : 45 + i * 20; }
+// pick a zombie type: the wave's counts are the mix; heavy types grow more likely as the wave goes on
+function pickType(w, p) {
+  let tot = 0; const ks = Object.keys(w.counts), wt = ks.map(k => { const v = w.counts[k] * (['brute', 'bloater', 'taxi', 'shepherd'].includes(k) ? .4 + p * 1.2 : 1); tot += v; return v; });
+  let r = Math.random() * tot; for (let i = 0; i < ks.length; i++) { r -= wt[i]; if (r <= 0) return ks[i]; } return ks[0];
 }
 function waveClear() {
   const last = G.mode !== 'endless' && G.wave >= waveTotal() - 1;
   G.state = 'break'; G.breakT = last ? 6 : 7; G.stateT = 0;
-  banner(curWave(G.wave).name + ' CLEARED', last && G.mode === 'story' ? 'SOMETHING BIG IS COMING...' : 'BREATHE. EAT A BUREK.', 3.5);
+  banner(curWave(G.wave).name + ' SURVIVED', last && G.mode === 'story' ? 'SOMETHING BIG IS COMING...' : 'BREATHE. EAT A BUREK.', 3.5);
   P.hp = Math.min(P.max, P.hp + 25);
   for (let i = 0; i < 2; i++) G.pickups.push({ x: P.x + rnd(-120, 120), y: P.y + rnd(-120, 120), t: 0, kind: 'burek' });
   for (const p of G.pickups) resolve(Object.assign(p, { r: 10 }));
@@ -1724,9 +1736,10 @@ function drawHUD() {
       for (const f of [.66, .33]) { ctx.fillStyle = 'rgba(0,0,0,.8)'; ctx.fillRect(x + w * f, y + 8, 2, 14); }
       txt(BOSS_DEFS[B.type].phases[B.phase - 1], W / 2, y + 38, 14, '#ddd', 'center', FT, 3);
     } else if (G.state === 'play' && G.ws) {
-      const left = G.ws.queue.length + G.enemies.length;
+      const left = Math.max(0, G.ws.dur - G.ws.t), mm = Math.floor(left / 60), ss = Math.floor(left % 60), urgent = left < 10;
       txt(curWave(G.wave).name + ' — ' + curWave(G.wave).sub, W / 2, small ? 108 : 30, small ? 18 : 24, '#f4efe4', 'center', FT, 4);
-      txt(left + ' UNDEAD REMAINING', W / 2, small ? 126 : 50, 14, '#ff9a8a', 'center', FB, 3);
+      txt('SURVIVE  ' + mm + ':' + String(ss).padStart(2, '0'), W / 2, small ? 132 : 58, urgent ? 26 : 20, urgent && Math.floor(G.time * 4) % 2 ? '#ff3b2f' : '#ffe08a', 'center', FT, 4);
+      bar(W / 2 - 110, small ? 140 : 66, 220, 5, G.ws.t / G.ws.dur, '#ff9a3a');
     } else if (G.state === 'break') txt('NEXT WAVE IN ' + Math.ceil(G.breakT), W / 2, small ? 108 : 30, small ? 20 : 26, '#ffe08a', 'center', FT, 4);
     // combo
     if (G.combo >= 3) {

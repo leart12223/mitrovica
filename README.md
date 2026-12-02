@@ -4,6 +4,12 @@ A top-down zombie brawler across real places in Kosovo: Mitrovica, Obiliq, Bregu
 
 Open `index.html` in a desktop or mobile browser. There's no build step: the maps, scripts and music sit next to it in `maps/`, `js/` and `music/`.
 
+## Waves
+Every wave is a countdown. Survive until the clock hits zero and the rest of the wave collapses. Zombies keep coming the whole time, faster and in bigger numbers as the clock runs down, and heavier types show up more often near the end. Each wave lasts longer than the one before:
+- **Story:** 45 s, 65 s, 85 s, then 105 s.
+- **Wedding Night:** 50 s, then 15 s longer each wave.
+- **Endless:** 40 s, then 10 s longer each wave, up to 2:30.
+
 ## Modes
 - **Historia (story):** four chapters. Each has three or four waves and a boss.
   - **I. Nata e Parë (Mitrovica):** boss is the Bodybuilder. The finisher is the IDF jet QTE.
