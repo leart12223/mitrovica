@@ -32,7 +32,7 @@ To regenerate a map, download an extract from the OSM API (`https://api.openstre
 
 ## Voices and music
 - **Voices:** Flamur speaks Gheg Albanian, with English subtitles, using the browser's text-to-speech (V toggles voices).
-- **Music:** real Albanian folk music, recorded live in 1994 by the Brooklyn Arts Council and released into the public domain. See `CREDITS.md`.
+- **Music:** original arrangements in the style of traditional valle (Rugova, Tropoja, Kosovar wedding), synthesized by `tools/valle.py`. See `CREDITS.md`.
 
 ## Using your own music
 Each file in `music/` plays at one point in the game. Replace a file with your own MP3 (keep the file name) and the game plays yours instead:

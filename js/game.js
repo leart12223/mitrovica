@@ -42,8 +42,9 @@ function initAudio() {
   if (AC) { if (AC.state === 'suspended') AC.resume(); return; }
   try {
     AC = new (window.AudioContext || window.webkitAudioContext)();
-    master = AC.createGain(); master.gain.value = 0.7; master.connect(AC.destination);
-    sfxGain = AC.createGain(); sfxGain.connect(master);
+    const lim = AC.createDynamicsCompressor(); lim.threshold.value = -10; lim.knee.value = 6; lim.ratio.value = 8; lim.attack.value = .003; lim.release.value = .2; lim.connect(AC.destination);
+    master = AC.createGain(); master.gain.value = 1; master.connect(lim);
+    sfxGain = AC.createGain(); sfxGain.gain.value = 1.8; sfxGain.connect(master);
     musicGain = AC.createGain(); musicGain.gain.value = 0.28; musicGain.connect(master);
     noiseBuf = AC.createBuffer(1, AC.sampleRate * 2, AC.sampleRate);
     const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -97,12 +98,12 @@ function sfx(n, v = 1) {
     case 'click': tone(400, .05, { type: 'square', vol: .06 }); break;
   }
 }
-// Music: real Albanian folk recordings, public domain (Brooklyn Arts Council, 1994 — see CREDITS.md).
+// Music: original arrangements in the style of traditional valle (tools/valle.py, see CREDITS.md).
 // Each file is a seamless loop; modes crossfade between them.
 const TRACKS = { menu: 'music/menu.mp3', story: 'music/story.mp3', wave1: 'music/wave1.mp3', wave2: 'music/wave2.mp3', horde: 'music/horde.mp3', boss: 'music/boss.mp3', finalboss: 'music/finalboss.mp3', wedding: 'music/wedding.mp3', endless: 'music/endless.mp3', victory: 'music/victory.mp3' };
 const MODE_TRACK = { title: 'menu', story: 'story', wave: 'wave1', wave2: 'wave2', w3: 'horde', boss: 'boss', finalboss: 'finalboss', wedding: 'wedding', endless: 'endless', fest: 'victory' };
-const MUS = { want: null, el: {}, vol: {}, unlocked: false, level: .2 };
-try { const v = JSON.parse(localStorage.getItem('mm_musicvol')); if (typeof v === 'number') MUS.level = v; } catch (e) { }
+const MUS = { want: null, el: {}, vol: {}, unlocked: false, level: .12 };
+try { const v = JSON.parse(localStorage.getItem('mm_musicvol2')); if (typeof v === 'number') MUS.level = v; } catch (e) { }
 function music(mode) { MUS.want = mode ? (MODE_TRACK[mode] || mode) : null; }
 function musicUpdate(dt = .016) {
   if (!MUS.unlocked) return;
@@ -182,10 +183,10 @@ function buildInput() {
   inp.pauseP = !!(kp.KeyP || kp.Escape || tp.pause);
   inp.anyP = Object.keys(kp).length > 0 || mouse.lp || !!tp.any;
   inp.skipP = !!(kp.Enter || kp.Space || mouse.lp || tp.any);
-  if (kp.KeyM) { muted = !muted; if (master) master.gain.value = muted ? 0 : .7; if (muted && VOICE.ok) speechSynthesis.cancel(); }
+  if (kp.KeyM) { muted = !muted; if (master) master.gain.value = muted ? 0 : 1; if (muted && VOICE.ok) speechSynthesis.cancel(); }
   if (kp.Minus || kp.NumpadSubtract || kp.Equal || kp.NumpadAdd || kp.KeyN) {
-    if (kp.KeyN) MUS.level = MUS.level > 0 ? 0 : .2; else MUS.level = clamp(Math.round((MUS.level + (kp.Minus || kp.NumpadSubtract ? -.05 : .05)) * 100) / 100, 0, 1);
-    try { localStorage.setItem('mm_musicvol', JSON.stringify(MUS.level)); } catch (e) { }
+    if (kp.KeyN) MUS.level = MUS.level > 0 ? 0 : .12; else MUS.level = clamp(Math.round((MUS.level + (kp.Minus || kp.NumpadSubtract ? -.05 : .05)) * 100) / 100, 0, 1);
+    try { localStorage.setItem('mm_musicvol2', JSON.stringify(MUS.level)); } catch (e) { }
     if (G) G.volT = { t: 1.6 };
   }
   if (kp.KeyV) { VOICE.on = !VOICE.on; if (!VOICE.on && VOICE.ok) speechSynthesis.cancel(); }

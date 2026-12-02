@@ -895,7 +895,7 @@ function drawMenu() {
   const big = small ? 46 : 80;
   txt('MITROVICE', W / 2, H * .13 + big * .5, big, '#f4efe4', 'center', FT, 7); txt('MASSACRE', W / 2, H * .13 + big * 1.35, big, '#d7263d', 'center', FT, 7);
   if (m.list === 'credits') {
-    const lines = ['MUSIC — real Albanian folk music recorded live in 1994 by the Brooklyn Arts Council', 'Folk Arts and Artists Series (Greenpoint Library & Central Library) — Public Domain', 'MAPS — © OpenStreetMap contributors, ODbL', 'Mitrovica • Obiliq • Bregu i Diellit • Prishtina', 'All characters are fictional. Adem Jashari appears with respect, as an ally.'];
+    const lines = ['MUSIC — original arrangements in the style of traditional valle (Rugova, Tropoja, Kosovar wedding)', 'Traditional dance forms are public domain; melodies newly written for this game', 'MAPS — © OpenStreetMap contributors, ODbL', 'Mitrovica • Obiliq • Bregu i Diellit • Prishtina', 'All characters are fictional. Adem Jashari appears with respect, as an ally.'];
     lines.forEach((l, i) => wrapText(l, W / 2, H * .38 + i * 34, W - 40, small ? 13 : 16, '#ddd', `400 ${small ? 13 : 16}px ${FB}`));
   }
   const L = menuLayout();
@@ -963,7 +963,7 @@ drawTitle = function () {
   ctx.globalAlpha = .4 + a * .6; txt(isTouch ? 'TAP TO START' : 'CLICK OR PRESS ANY KEY', W / 2, H * .72, small ? 24 : 32, '#ffe08a', 'center', FT, 4); ctx.globalAlpha = 1;
   const ctl = isTouch || small ? ['LEFT STICK move • SLASH combo • HEAVY hold to charge', 'ROLL dodge • 1–5 killstreaks'] : ['WASD move   •   MOUSE aim   •   LMB slash combo (fire with a gun)   •   RMB hold heavy attack   •   SPACE / SHIFT roll', '1 Kalashnikov  •  2 FMJ  •  3 Diaspora Strike  •  4 Carpet bomb  •  5 Legjenda  •  Q swap  •  P pause  •  M mute  •  − / + music volume  •  N music on/off  •  V voices'];
   ctl.forEach((l, i) => txt(l, W / 2, H * .82 + i * 22, small ? 12 : 14, '#bbb', 'center', FB, 3));
-  txt('Music: Albanian folk, public domain (Brooklyn Arts Council, 1994). Maps © OpenStreetMap contributors.', W / 2, H - 16, 11, '#777', 'center', FB);
+  txt('Music: original arrangements of traditional valle. Maps © OpenStreetMap contributors.', W / 2, H - 16, 11, '#777', 'center', FB);
 };
 const _drawVictory = drawVictory;
 drawVictory = function () {
@@ -972,7 +972,7 @@ drawVictory = function () {
   if (G.weddingWin) { txt('DASMA U KRY!', W / 2, H * .25, small ? 52 : 96, '#ffcf4a', 'center', FT, 7); txt('THE BAND NEVER STOPPED. THE COUPLE IS MARRIED. EVERYONE IS SWEATY.', W / 2, H * .25 + 36, small ? 13 : 18, '#f4efe4', 'center', FT, 3); }
   else { txt('FUNDI', W / 2, H * .25, small ? 64 : 120, '#ffcf4a', 'center', FT, 7); txt('THE END — MITROVICA, OBILIQ, BREGU I DIELLIT AND PRISHTINA ARE SAFE', W / 2, H * .25 + 36, small ? 13 : 18, '#f4efe4', 'center', FT, 3); }
   txt('SCORE ' + G.score.toLocaleString() + '   •   ZOMBIES ' + G.kills + '   •   BEST STREAK ' + G.bestStreak, W / 2, H * .5, small ? 15 : 20, '#fff', 'center', FT, 3);
-  const credits = ['STARRING  FLAMUR BEQIRI XHOJHJ IBN DIAN', 'WITH  THE BODYBUILDER • BABAROKKA • TRIBI • GJERGJ KASTRIOTI SKËNDERBEU', 'AND  ADEM JASHARI, WITH RESPECT', 'AIR SUPPORT  EAGLE FLIGHT • SOMALILAND AIR WING • THE DIASPORA', 'MUSIC  ALBANIAN FOLK, BROOKLYN ARTS COUNCIL 1994 (PUBLIC DOMAIN)', 'MAPS  © OPENSTREETMAP CONTRIBUTORS', 'CATERING  LAGOM • BUREKTORE 24H'];
+  const credits = ['STARRING  FLAMUR BEQIRI XHOJHJ IBN DIAN', 'WITH  THE BODYBUILDER • BABAROKKA • TRIBI • GJERGJ KASTRIOTI SKËNDERBEU', 'AND  ADEM JASHARI, WITH RESPECT', 'AIR SUPPORT  EAGLE FLIGHT • SOMALILAND AIR WING • THE DIASPORA', 'MUSIC  ORIGINAL VALLE ARRANGEMENTS (TRADITIONAL FORMS, PUBLIC DOMAIN)', 'MAPS  © OPENSTREETMAP CONTRIBUTORS', 'CATERING  LAGOM • BUREKTORE 24H'];
   credits.forEach((c, i) => txt(c, W / 2, H * .6 + i * 22, small ? 11 : 14, '#aaa', 'center', FB));
   if (G.stateT > 2) { ctx.globalAlpha = .5 + Math.sin(G.time * 4) * .5; txt(isTouch ? 'TAP FOR THE MENU' : 'CLICK FOR THE MENU', W / 2, H - 36, 24, '#ffe08a', 'center', FT, 3); }
   ctx.globalAlpha = 1;
