@@ -159,7 +159,7 @@ function hudBanner(small) {
 }
 function hudSub(small) {
   const s = G.sub; if (!s) return;
-  const a = clamp(Math.min(s.t * 5, (s.dur - s.t) * 4), 0, 1), y = H - (G.letter > .5 ? H * .06 : (isTouch ? 300 : 56)) - (s.tr ? 22 : 0);
+  const a = clamp(Math.min(s.t * 5, (s.dur - s.t) * 4), 0, 1), y = isTouch && G.state === 'qte' ? H * .2 : H - (G.letter > .5 ? H * .06 : (isTouch ? 300 : 56)) - (s.tr ? 22 : 0);
   ctx.globalAlpha = a;
   const g = ctx.createLinearGradient(0, y - 50, 0, y + 40); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(.5, 'rgba(0,0,0,.55)'); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(0, y - 50, W, 96);
   const who = s.who === 'BOSS' ? 'THE BODYBUILDER' : s.who;

@@ -1001,29 +1001,31 @@ function updateQTE(rdt) {
       G.camT = { x: B.x, y: B.y - 40, z: bz * 1.45 };
       const pt = q.paint;
       // the target struggles; the reticle drifts off him
-      pt.vx += (rnd(-1, 1) * 1400 + Math.sin(q.t * 2.7) * 520) * rdt; pt.vy += (rnd(-1, 1) * 1400 + Math.cos(q.t * 2.1) * 520) * rdt;
+      pt.vx += (rnd(-1, 1) * 500 + Math.sin(q.t * 2.7) * 180) * rdt; pt.vy += (rnd(-1, 1) * 500 + Math.cos(q.t * 2.1) * 180) * rdt;
       pt.vx += inp.mx * 2600 * rdt; pt.vy += inp.my * 2600 * rdt;
       pt.vx *= Math.pow(.04, rdt); pt.vy *= Math.pow(.04, rdt);
       pt.x += pt.vx * rdt; pt.y += pt.vy * rdt;
       if (!isTouch && mouse.moved) { const w = screenToWorld(mouse.x, mouse.y); pt.x = lerp(pt.x, w.x, .5); pt.y = lerp(pt.y, w.y, .5); }
       const bx = B.x + Math.sin(q.t * 3) * 10, by = B.y - 40;
+      { const ax = bx - pt.x, ay = by - pt.y, as = isTouch ? 4 : 1.6; pt.x += ax * Math.min(1, as * rdt); pt.y += ay * Math.min(1, as * rdt); } // aim assist pulls the laser onto him
       const dd = Math.hypot(pt.x - bx, pt.y - by); if (dd > 260) { pt.x = bx + (pt.x - bx) / dd * 260; pt.y = by + (pt.y - by) / dd * 260; }
-      pt.on = dd < 42;
-      if (q.t > .5 && inp.action && pt.on) { pt.m += rdt / 1.6; if (Math.random() < .3) sfx('laser'); }
-      else pt.m = Math.max(0, pt.m - rdt * .3);
+      pt.on = dd < 90;
+      if (q.t > .5 && inp.action && pt.on) { pt.m += rdt / 1.1; if (Math.random() < .3) sfx('laser'); }
+      else pt.m = Math.max(0, pt.m - rdt * .1);
       if (pt.m >= 1) { q.score += Math.max(8, 32 - Math.max(0, q.t - 2) * 6); q.step = 'seq'; q.t = 0; sfx('qperfect'); q.res = 'TARGET PAINTED'; q.resT = 1; say('EAGLE-1', 'Good lock! Arm the package — input the release codes!', 2.8); }
-      else if (q.t > 7.5) qteFail('LOCK LOST');
+      else if (q.t > 14) qteFail('LOCK LOST');
       break;
     }
     case 'seq': {
       G.camT = { x: B.x, y: B.y - 30, z: bz * 1.3 };
       const s = q.seq; if (q.t < .6) break;
-      s.t += rdt; const lim = 1.45 - s.i * .1;
-      if (inp.dirP) {
-        if (inp.dirP === s.keys[s.i]) { s.res.push(s.t); q.score += 5 + Math.max(0, 3 - s.t * 3); s.i++; s.t = 0; sfx('qok'); }
-        else { qteFail('WRONG CODE'); break; }
+      s.t += rdt; const lim = 3.5;
+      const dirIn = inp.dirP || (isTouch && inp.actionP ? s.keys[s.i] : null);
+      if (dirIn) {
+        if (dirIn === s.keys[s.i]) { s.res.push(s.t); q.score += 5 + Math.max(0, 3 - s.t * 3); s.i++; s.t = 0; sfx('qok'); }
+        else { q.score = Math.max(0, q.score - 3); s.t = 0; sfx('qbad'); addShake(.15); q.res = 'WRONG — TRY AGAIN'; q.resT = .7; }
       }
-      if (s.t > lim) { qteFail('TOO SLOW'); break; }
+      if (s.t > lim) { s.res.push(lim); s.i++; s.t = 0; sfx('qok'); q.res = 'AUTO-ENTERED'; q.resT = .6; }
       if (s.i >= s.keys.length) { q.step = 'time'; q.t = 0; q.res = 'CODES ACCEPTED'; q.resT = 1; say('EAGLE-1', 'Package armed. Call the release — three bays, on your mark!', 2.6); }
       break;
     }
@@ -1031,16 +1033,16 @@ function updateQTE(rdt) {
       G.camT = { x: B.x, y: B.y - 30, z: bz * 1.5 };
       const tm = q.time; if (q.t < .6) break;
       if (tm.gap > 0) { tm.gap -= rdt; break; }
-      const D = [1.3, 1.1, .95][tm.n]; tm.t += rdt;
+      const D = [1.8, 1.6, 1.5][tm.n]; tm.t += rdt;
       const r = 180 * (1 - tm.t / D) + 20;
       if (inp.actionP) {
         const err = Math.abs(r - 52);
-        if (err < 8) { tm.res.push('PERFECT'); q.score += 12; sfx('qperfect'); q.res = 'PERFECT!'; q.resT = .7; }
-        else if (err < 20) { tm.res.push('GOOD'); q.score += 7; sfx('qok'); q.res = 'GOOD'; q.resT = .7; }
-        else { qteFail(r > 52 ? 'TOO EARLY' : 'TOO LATE'); break; }
+        if (err < 16) { tm.res.push('PERFECT'); q.score += 12; sfx('qperfect'); q.res = 'PERFECT!'; q.resT = .7; }
+        else if (err < 45) { tm.res.push('GOOD'); q.score += 7; sfx('qok'); q.res = 'GOOD'; q.resT = .7; }
+        else { tm.res.push('OK'); q.score += 3; sfx('qok'); q.res = r > 52 ? 'BIT EARLY — RELEASED' : 'BIT LATE — RELEASED'; q.resT = .7; }
         tm.n++; tm.t = 0; tm.gap = .35;
         if (tm.n >= 3) { startBombRun(); }
-      } else if (r < 26) { qteFail('TOO LATE'); }
+      } else if (r < 6) { tm.res.push('OK'); q.score += 2; q.res = 'AUTO-RELEASED'; q.resT = .7; tm.n++; tm.t = 0; tm.gap = .35; if (tm.n >= 3) startBombRun(); }
       break;
     }
     case 'run': // jets on final approach — mash to get clear
@@ -1049,14 +1051,14 @@ function updateQTE(rdt) {
       const runT = 3.2, p = m.t / runT;
       for (const j of q.jets) { j.x = lerp(j.sx, j.ex, p); j.y = lerp(j.sy, j.ey, p); j.a = q.runA; }
       G.camT = { x: lerp(B.x, P.x, .35), y: lerp(B.y, P.y, .35) - 30, z: bz * 1.15 };
-      if (inp.actionP) { m.m += .085; sfx('click'); addShake(.03); }
-      m.m = Math.max(0, m.m - rdt * .2);
+      if (inp.actionP || (isTouch && tp.any)) { m.m += .16; sfx('click'); addShake(.03); }
+      m.m = Math.max(0, m.m - rdt * .08);
       // Flamur sprints away from the target
       const a = Math.atan2(P.y - B.y, P.x - B.x), sp = 60 + m.m * 320;
       P.x += Math.cos(a) * sp * rdt; P.y += Math.sin(a) * sp * rdt; resolve(P); P.face = a; P.moving = true; P.walk += rdt * 16;
       if (m.m >= 1 && !m.clear) { m.clear = true; q.score += Math.max(4, 14 - m.t * 3); q.res = 'CLEAR!'; q.resT = 1; sfx('qperfect'); say('FLAMUR', 'Jam larg! Lshojeni!', 1.8, "I'm clear! Drop it!"); }
       if (p >= .78 && !q.released) {
-        if (!m.clear) { qteFail('NOT CLEAR — DROP ABORTED'); for (const j of q.jets) j.a = q.runA; q.abort = true; break; }
+        if (!m.clear) { m.clear = true; q.res = 'DIVE!'; q.resT = 1; P.x += Math.cos(Math.atan2(P.y - B.y, P.x - B.x)) * 140; P.y += Math.sin(Math.atan2(P.y - B.y, P.x - B.x)) * 140; resolve(P); say('FLAMUR', 'Ufff! Për pak!', 1.6, 'Phew! That was close!'); }
         q.released = true; releaseBombs();
       }
       if (q.released && m.t >= runT * .78 + .75) { q.step = 'boom'; q.t = 0; megaBlast(); }
@@ -1917,12 +1919,12 @@ function drawQTEScreen() {
   const act = isTouch ? 'ACTION' : 'SPACE';
   if (q.step === 'arrive') { const a = Math.min(1, q.t); ctx.globalAlpha = a; txt('ISRAELI AIR FORCE — EAGLE FLIGHT', W / 2, H * .2, small ? 22 : 34, '#9cc8ff', 'center', FT, 4); txt('INBOUND ON MITROVICE', W / 2, H * .2 + 28, small ? 14 : 18, '#fff', 'center', FT, 3); ctx.globalAlpha = 1; }
   if (q.step === 'paint') {
-    prompt('HOLD [' + act + '] ON TARGET', isTouch ? 'Steer the laser with the stick and hold ACTION while it\'s on him' : 'Steer the laser with the mouse or WASD — he won\'t stay still');
+    prompt('HOLD [' + act + '] ON TARGET', isTouch ? 'The laser locks on by itself — just hold ACTION' : 'Keep the laser near him and hold SPACE');
     const w = Math.min(360, W - 60); bar(W / 2 - w / 2, cy - 10, w, 14, q.paint.m, q.paint.on ? '#ff3b2f' : '#aa5a50');
-    txt('LOCK ' + Math.floor(q.paint.m * 100) + '%   •   ' + Math.max(0, 7.5 - q.t).toFixed(1) + 's', W / 2, cy + 24, 15, '#ccc', 'center', FB, 3);
+    txt('LOCK ' + Math.floor(q.paint.m * 100) + '%   •   ' + Math.max(0, 14 - q.t).toFixed(1) + 's', W / 2, cy + 24, 15, '#ccc', 'center', FB, 3);
   }
   if (q.step === 'seq') {
-    prompt('INPUT RELEASE CODES', 'Hit each key before it times out — one mistake aborts the run');
+    prompt('INPUT RELEASE CODES', isTouch ? 'Tap ACTION for each code' : 'Press each key — a wrong key just costs points');
     const s = q.seq, n = s.keys.length, sp = small ? 58 : 72, sz = small ? 48 : 60;
     for (let i = 0; i < n; i++) {
       const x = W / 2 + (i - (n - 1) / 2) * sp, y = cy + 20, st = i < s.i ? 'done' : i === s.i ? 'cur' : 'todo';
