@@ -42,7 +42,7 @@ function loadMap(id) {
   railF = M.rail.map(p => { const b = bboxOf(p); return { p, bb: [b[0] - 10, b[1] - 10, b[2] + 10, b[3] + 10] }; });
   // ---- buildings
   buildings = [];
-  for (const [kind, lv, fl, p, name] of M.bld) {
+  for (const [kind, lv, fl, p, name, ext] of M.bld) {
     if (p.length < 6) continue;
     const pts = Float32Array.from(p), bb = bboxOf(pts), a = polyArea(pts), seed = hash(bb[0] * 3.1 + bb[1] * 7.7);
     const H = Math.round(22 + Math.min(lv, 16) * 15 * (kind === 3 ? .9 : 1));
@@ -59,7 +59,9 @@ function loadMap(id) {
     if (name && /Banesat e Bardha|Ndërtesat E Bardha/i.test(name)) { wall = '#f2f0ea'; roof = '#9d9b96'; }
     if (name && /Pallati i Rinis/i.test(name)) { wall = '#9aa0a3'; roof = '#5a6168'; style = 'pallati'; }
     const north = !(fl & 1);
-    buildings.push({ kind, lv, pts, bb, ccw: a < 0, H, wall, roof, style, seed, name: name || '', flag: MAP.theme.flags && !north && (kind === 6 ? seed < .5 : seed < .08) && style !== 'mosque' && style !== 'church', banner: !north && kind === 1 && seed > .6, area: Math.abs(a) });
+    const B = { kind, lv, pts, bb, ccw: a < 0, H, wall, roof, style, seed, name: name || '', flag: MAP.theme.flags && !north && (kind === 6 ? seed < .5 : seed < .08) && style !== 'mosque' && style !== 'church', banner: !north && kind === 1 && seed > .6, area: Math.abs(a) };
+    if (typeof bldLook === 'function') bldLook(B, ext || '');
+    buildings.push(B);
   }
   // spatial grid for building culling
   BGW = Math.ceil(WW / BB) + 1; BGH = Math.ceil(WH / BB) + 1; BGRID = Array.from({ length: BGW * BGH }, () => []);
@@ -463,13 +465,21 @@ function buildMinimap() {
 }
 
 // ---------- sprite caches (buildings, trees, light) ----------
-const SPR = new Map(); let sprScale = 1;
+const SPR = new Map(); let sprScale = 1, sprBudget = 3;
+// until a building's detailed sprite is ready, draw a plain extruded block in its colours
+function drawBldPlain(b) {
+  const p = b.pts, n = p.length / 2, H = b.H;
+  for (let i = 0; i < n; i++) { const j = (i + 1) % n, ax = p[i * 2], ay = p[i * 2 + 1], bx = p[j * 2], by = p[j * 2 + 1], ex = bx - ax, ey = by - ay, L = Math.hypot(ex, ey) || 1; let nx = ey / L, ny = -ex / L; if (b.ccw) { nx = -nx; ny = -ny; } if (ny <= .02) continue; ctx.fillStyle = wallShade(b.wall.startsWith('rgba') ? '#d8e0dc' : b.wall, nx); ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.lineTo(bx, by - H); ctx.lineTo(ax, ay - H); ctx.fill(); }
+  ctx.fillStyle = b.roof; polyPath(ctx, p, 0, H); ctx.fill();
+}
 function sprKey(b) { return b; }
 function drawBldCached(b) {
   const sc = sprScale;
   let s = SPR.get(b);
+  if ((!s || s.sc !== sc) && sprBudget <= 0 && b.style === 'v2') { drawBldPlain(b); if (b.shops) for (const sh of b.shops) drawShopFront(sh); return; }
   if (!s || s.sc !== sc) {
-    const padX = b.style === 'mosque' ? 40 : 16, top = b.style === 'mosque' ? 140 + b.H * 1.4 + 70 : b.style === 'church' ? b.H + 110 : b.H + 24;
+    sprBudget--;
+    const padX = b.style === 'mosque' ? 40 : 22, top = b.style === 'mosque' ? 140 + b.H * 1.4 + 70 : b.style === 'church' ? b.H + 110 : b.H + 48;
     const w = Math.ceil(b.bb[2] - b.bb[0] + padX * 2), h = Math.ceil(b.bb[3] - b.bb[1] + top + 8);
     const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w * sc)); c.height = Math.max(1, Math.ceil(h * sc));
     const prev = ctx; const x = c.getContext('2d'); x.scale(sc, sc); x.translate(-b.bb[0] + padX, -b.bb[1] + top);

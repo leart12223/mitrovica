@@ -1638,6 +1638,7 @@ function drawLighting() {
 // ---------- world draw ----------
 function render() {
   { const want = Math.min(1.5, Math.ceil(DPR * baseZoom() * 2) / 2); if (want !== sprScale) { sprScale = want; resetSprites(); } }
+  sprBudget = 3;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = '#07080c'; ctx.fillRect(0, 0, cv.width, cv.height);
   const sh = G.shake * G.shake * 22, shx = rnd(-sh, sh), shy = rnd(-sh, sh);

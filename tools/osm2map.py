@@ -140,7 +140,16 @@ def build(osmdir, mid, cfg):
             flags = 0
             if cfg.get('noflag_north_of') is None or cen(pts)[1] > P(cfg['noflag_north_of'], lo0)[1]: flags |= 1   # may fly an Albanian flag
             if name: flags |= 2
-            out['bld'].append([kind, round(lv, 1), flags, flat(pts)] + ([name[:32]] if name else []))
+            # extra detail for how the building looks: OSM building type, colours, roof shape, material, use
+            ext = []
+            for k, key in (('b', 'building'), ('c', 'building:colour'), ('rc', 'roof:colour'), ('rs', 'roof:shape'), ('m', 'building:material'), ('rm', 'roof:material')):
+                v = t.get(key)
+                if v and v != 'yes': ext.append(k + '=' + v.split(';')[0].strip()[:20])
+            use = t.get('tourism') or t.get('amenity') or t.get('shop') or t.get('office')
+            if use: ext.append('u=' + use[:16])
+            if 'building:part' in t: ext.append('part=1')
+            if t.get('building:levels') or t.get('height'): ext.append('L=1')   # real level count, not a guess
+            out['bld'].append([kind, round(lv, 1), flags, flat(pts), name[:32], ';'.join(ext)])
             continue
         if t.get('natural') == 'water' or t.get('leisure') == 'swimming_pool' or t.get('water') or t.get('landuse') in ('reservoir', 'basin'):
             out['water'].append([1 if t.get('leisure') == 'swimming_pool' else 0, flat(pts)]); continue
